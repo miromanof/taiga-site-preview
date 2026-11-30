@@ -34,8 +34,12 @@ jobs:
           else:
               raise SystemExit('Carousel stylesheet not found')
 
-          updated = stylesheet.with_stem(stylesheet.stem + '-original-colors')
-          updated.write_bytes(data.replace(original_rule, b'.carousel-dish .ed-photo img{object-fit:cover;filter:none}'))
+          updated = stylesheet.with_stem(stylesheet.stem + '-borderless-photos')
+          photo_frame = b'.carousel-dish .ed-photo{aspect-ratio:1.2;position:relative;overflow:hidden}'
+          if photo_frame not in data:
+              raise SystemExit('Carousel photo frame rule not found')
+          data = data.replace(original_rule, b'.carousel-dish .ed-photo img{object-fit:cover;filter:none}')
+          updated.write_bytes(data.replace(photo_frame, photo_frame[:-1] + b';border:0}'))
           for pattern in ('*.html', '*.txt'):
               for page in site.rglob(pattern):
                   data = page.read_bytes()
