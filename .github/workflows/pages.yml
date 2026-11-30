@@ -17,26 +17,9 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Unpack the published preview
         run: |
-          curl -fL --retry 3 -o preview.zip https://github.com/miromanof/taiga-site-preview/releases/download/preview-v3/TAIGA-GITHUB-PAGES.zip
+          curl -fL --retry 3 -o preview.zip https://github.com/miromanof/taiga-site-preview/releases/download/preview-v4/TAIGA-GITHUB-PAGES-menu-photos.zip
           unzip -q preview.zip -d site
           test -f site/index.html
-      - name: Apply responsive menu titles
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          css = next(p for p in Path('site/_next/static/css').glob('*.css') if '.menu-page .dish-sample .dish-title{font-size:44px;' in p.read_text())
-          original = css.read_text()
-          rules = {
-              '.menu-page .dish-sample .dish-meta{display:flex;': '.menu-page .dish-sample .dish-meta{container-type:inline-size;display:flex;',
-              '.menu-page .dish-sample .dish-title{font-size:44px;': '.menu-page .dish-sample .dish-title{font-size:min(44px,13cqi);',
-              '.menu-page .dish-sample .dish-title{overflow-wrap:anywhere}': '.menu-page .dish-sample .dish-title{overflow-wrap:normal;word-break:normal;hyphens:none}',
-          }
-          updated = original
-          for before, after in rules.items():
-              assert before in updated, before
-              updated = updated.replace(before, after)
-          css.write_text(updated)
-          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
