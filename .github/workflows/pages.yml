@@ -56,6 +56,27 @@ jobs:
                   if data != original:
                       page.write_bytes(data)
           PY
+      - name: Remove the directions link from the homepage visit section
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          site = Path('site')
+          href = '/taiga-site-preview/contacts/'
+          title = 'Как добраться'
+          markup = f'<a class="ed-link" href="{href}">{title}</a>'
+          flight = ',["$","a",null,{"className":"ed-link","href":"' + href + '","children":"' + title + '"}]'
+          escaped_flight = json.dumps(flight, ensure_ascii=False)[1:-1]
+          homepage = site / 'index.html'
+          html = homepage.read_text()
+          assert markup in html and escaped_flight in html
+          homepage.write_text(html.replace(markup, '').replace(escaped_flight, ''))
+          for page in site.glob('*.txt'):
+              data = page.read_text()
+              if flight in data:
+                  page.write_text(data.replace(flight, ''))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
