@@ -35,6 +35,27 @@ jobs:
                   if stylesheet.name.encode() in data:
                       page.write_bytes(data.replace(stylesheet.name.encode(), updated.name.encode()))
           PY
+      - name: Shorten the featured sagudai title
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          site = Path('site')
+          old = 'Сагудай из байкальской рыбы'.encode()
+          new = 'Сагудай'.encode()
+          chunk = next(p for p in (site / '_next/static/chunks/app').glob('page-*.js') if old in p.read_bytes())
+          updated = chunk.with_stem(chunk.stem + '-sagudai')
+          updated.write_bytes(chunk.read_bytes().replace(old, new))
+          chunk.write_bytes(updated.read_bytes())
+          for pattern in ('*.html', '*.txt'):
+              for page in site.rglob(pattern):
+                  original = page.read_bytes()
+                  data = original.replace(chunk.name.encode(), updated.name.encode())
+                  if page.parent == site:
+                      data = data.replace(old, new)
+                  if data != original:
+                      page.write_bytes(data)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
