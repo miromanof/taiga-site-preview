@@ -114,7 +114,7 @@ jobs:
 
           menu = Path('site/menu')
           url = 'https://eda.yandex.ru/restaurant/tajga_krasnoarmejskaya_18?utm_campaign=mobile_web&utm_medium=referral&utm_source=rst_shared_link'
-          text = 'Нет времени заехать в кафе? Закажите блюда «Тайги» домой через Яндекс Еду.'
+          text = 'Нет времени заехать в кафе? Закажите домой через Яндекс Еду.'
           label = 'Заказать в Яндекс Еде'
           tail = 'Просто наслаждайтесь вкусным блюдом!'
           nodes = [
