@@ -214,6 +214,44 @@ jobs:
               if serialize(old) in data:
                   page.write_text(data.replace(serialize(old), serialize(new)))
           PY
+      - name: Publish supplied footer documents
+        run: |
+          curl -fLsS --retry 3 https://raw.githubusercontent.com/miromanof/taiga-site-preview/44bb2ac42c28cfcc22357b9535343a0500a31d94/site-assets/footer-documents.json -o footer-documents.json
+          python3 - <<'PY'
+          import base64
+          import json
+          from pathlib import Path
+
+          site = Path('site')
+          assets = json.loads(Path('footer-documents.json').read_text())
+          documents = site / 'documents'
+          documents.mkdir(exist_ok=True)
+          for name in ('privacy-policy.docx', 'gift-certificate-rules.docx'):
+              (documents / name).write_bytes(base64.b64decode(assets[name], validate=True))
+
+          def link(href, title):
+              return f'<a href="{href}">{title}</a>'
+
+          root = '/taiga-site-preview'
+          policy = (root + '/legal/privacy/', 'Политика обработки персональных данных')
+          policy_doc = (root + '/documents/privacy-policy.docx', policy[1])
+          owner = (root + '/legal/details/', 'Реквизиты владельца')
+          gift_doc = (root + '/documents/gift-certificate-rules.docx', 'Правила использования подарочных сертификатов')
+          node = lambda item: json.dumps(['$', 'a', None, {'href': item[0], 'children': item[1]}], ensure_ascii=False, separators=(',', ':'))
+          escape = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
+          for page in site.rglob('*.html'):
+              data = page.read_text()
+              updated = data.replace(link(*policy), link(*policy_doc)).replace(link(*owner), link(*owner) + link(*gift_doc))
+              updated = updated.replace(escape(node(policy)), escape(node(policy_doc))).replace(escape(node(owner)), escape(node(owner) + ',' + node(gift_doc)))
+              if updated != data:
+                  page.write_text(updated)
+          for page in site.rglob('*.txt'):
+              data = page.read_text()
+              updated = data.replace(node(policy), node(policy_doc)).replace(node(owner), node(owner) + ',' + node(gift_doc))
+              if updated != data:
+                  page.write_text(updated)
+          assert link(*gift_doc) in (site / 'index.html').read_text()
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
