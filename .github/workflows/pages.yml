@@ -105,6 +105,61 @@ jobs:
                   assert count >= 1, page
                   page.write_text(data.replace(old, new))
           PY
+      - name: Add delivery to the menu header
+        run: |
+          python3 - <<'PY'
+          import json
+          from html import escape
+          from pathlib import Path
+
+          menu = Path('site/menu')
+          url = 'https://eda.yandex.ru/restaurant/tajga_krasnoarmejskaya_18?utm_campaign=mobile_web&utm_medium=referral&utm_source=rst_shared_link'
+          text = 'Нет времени заехать в кафе? Закажите блюда «Тайги» домой через Яндекс Еду.'
+          label = 'Заказать в Яндекс Еде'
+          tail = 'Просто наслаждайтесь вкусным блюдом!'
+          nodes = [
+              ['
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
+, 'p', None, {'children': text}],
+              ['
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
+, 'a', None, {'className': 'button', 'href': url, 'children': label}],
+          ]
+          extra = ',' + ','.join(json.dumps(node, ensure_ascii=False, separators=(',', ':')) for node in nodes)
+          original = tail + '"}]'
+          revised = original + extra
+          encode = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
+          home = menu / 'index.html'
+          html = home.read_text()
+          html_tail = tail + '</p>'
+          assert html_tail in html and encode(original) in html
+          markup = f'<p>{text}</p><a class="button" href="{escape(url)}">{label}</a>'
+          home.write_text(html.replace(html_tail, html_tail + markup, 1).replace(encode(original), encode(revised)))
+          for page in menu.rglob('*.txt'):
+              data = page.read_text()
+              if original in data:
+                  page.write_text(data.replace(original, revised))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
