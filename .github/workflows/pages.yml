@@ -295,6 +295,20 @@ jobs:
               if updated != data:
                   page.write_text(updated)
           PY
+      - name: Apply guide card typography and spacing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          css = next(p for p in (site / '_next/static/css').glob('*.css') if b'.guide-cards{display:grid' in p.read_bytes())
+          revised = css.with_stem(css.stem + '-guide-spacing')
+          revised.write_bytes(css.read_bytes() + b'\n.inner-dark-page .guide-card :is(h2,h3){font-size:clamp(36px,3.4vw,48px);line-height:1.05}.guide-card>p:has(>.button){width:100%}.guide-card .button{width:100%;min-height:54px}.inner-dark-page .guide-card>p:has(>.button)+h3{margin-top:16px;margin-bottom:8px}.inner-dark-page .guide-card>h3+p{margin-top:0}\n')
+          for pattern in ('*.html', '*.txt'):
+              for page in site.rglob(pattern):
+                  data = page.read_bytes()
+                  if css.name.encode() in data:
+                      page.write_bytes(data.replace(css.name.encode(), revised.name.encode()))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
