@@ -86,7 +86,7 @@ jobs:
 
           booking = Path('site/booking')
           old = 'Укажи пожелания к визиту. Для подтверждения бронирования позвони в кафе.'
-          new = 'Забронировать столик просто. Позвоните нам, и мы подберём удобное время и подтвердим бронь.'
+          new = 'Забронировать столик просто. Позвоните или напишите нам в MAX, и мы подберём удобное время и подтвердим бронь.'
           html = booking / 'index.html'
           data, count = re.subn(r'<div class="two-col"><form\b.*?</form>', '<div class="booking-content">', html.read_text(), count=1, flags=re.S)
           assert count == 1
@@ -135,6 +135,33 @@ jobs:
               data = page.read_text()
               if original in data:
                   page.write_text(data.replace(original, revised))
+          PY
+      - name: Add MAX chat to booking contacts
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          booking = Path('site/booking')
+          url = 'https://max.ru/u/f9LHodD0cOLqMxpiEUypKRDeLTY77XC5xSaGtPFDzx3cmMeS-z61iDqdCZ8'
+          style = {'display': 'flex', 'flexWrap': 'wrap', 'gap': 12}
+          phone = ['$', 'a', None, {'className': 'button', 'href': 'tel:+73952202080', 'children': 'Позвонить'}]
+          max_link = ['$', 'a', None, {'className': 'button', 'href': url, 'target': '_blank', 'rel': 'noopener noreferrer', 'children': 'Написать в MAX'}]
+          group = ['$', 'div', None, {'className': 'booking-contact-actions', 'style': style, 'children': [phone, max_link]}]
+          serialize = lambda node: json.dumps(node, ensure_ascii=False, separators=(',', ':'))
+          escape = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
+          original, updated = serialize(phone), serialize(group)
+          html = booking / 'index.html'
+          data = html.read_text()
+          button = '<a class="button" href="tel:+73952202080">Позвонить</a>'
+          assert button in data and escape(original) in data
+          max_html = f'<a class="button" href="{url}" target="_blank" rel="noopener noreferrer">Написать в MAX</a>'
+          group_html = '<div class="booking-contact-actions" style="display:flex;flex-wrap:wrap;gap:12px">' + button + max_html + '</div>'
+          html.write_text(data.replace(button, group_html, 1).replace(escape(original), escape(updated)))
+          for page in booking.rglob('*.txt'):
+              data = page.read_text()
+              if original in data:
+                  page.write_text(data.replace(original, updated))
           PY
       - uses: actions/upload-pages-artifact@v3
         with:
