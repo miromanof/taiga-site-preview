@@ -163,6 +163,31 @@ jobs:
               if original in data:
                   page.write_text(data.replace(original, updated))
           PY
+      - name: Publish guide loyalty benefits
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          folder = Path('site/guides')
+          old = 'На сайте упомянута программа лояльности для гидов и партнеров. Конкретные ставки, комиссии, ограничения и правила в прочитанных материалах не опубликованы. Их необходимо согласовать с кафе.'
+          title = 'Личный виртуальный счёт'
+          copy = '7% от общего чека группы начисляются бонусами на ваш счёт. Бонусами можно оплатить до 100% своих заказов, включая блюда, алкоголь и сувениры.'
+          link = {'className': 'button', 'href': 'tel:+79915420132', 'children': 'Присоединиться'}
+          encode = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
+          node = lambda tag, props: json.dumps(['$', tag, None, props], ensure_ascii=False, separators=(',', ':'))
+          before = node('p', {'children': old})
+          after = ','.join([node('h3', {'children': title}), node('p', {'children': copy}), node('a', link)])
+          page = folder / 'index.html'
+          html = page.read_text()
+          markup = f'<h3>{title}</h3><p>{copy}</p><a class="button" href="{link["href"]}">{link["children"]}</a>'
+          assert f'<p>{old}</p>' in html and encode(before) in html
+          page.write_text(html.replace(f'<p>{old}</p>', markup).replace(encode(before), encode(after)))
+          for data_page in folder.rglob('*.txt'):
+              data = data_page.read_text()
+              if before in data:
+                  data_page.write_text(data.replace(before, after))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
