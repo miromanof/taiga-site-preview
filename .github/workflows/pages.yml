@@ -301,8 +301,8 @@ jobs:
           from pathlib import Path
           site = Path('site')
           css = next(p for p in (site / '_next/static/css').glob('*.css') if b'.guide-cards{display:grid' in p.read_bytes())
-          revised = css.with_stem(css.stem + '-guide-spacing')
-          revised.write_bytes(css.read_bytes() + b'\n.inner-dark-page .guide-card :is(h2,h3){font-size:clamp(36px,3.4vw,48px);line-height:1.05}.guide-card>p:has(>.button){width:100%}.guide-card .button{width:100%;min-height:54px}.inner-dark-page .guide-card>p:has(>.button)+h3{margin-top:16px;margin-bottom:8px}.inner-dark-page .guide-card>h3+p{margin-top:0}\n')
+          revised = css.with_stem(css.stem + '-site-buttons')
+          revised.write_bytes(css.read_bytes() + b'\n.inner-dark-page .guide-card :is(h2,h3){font-size:clamp(36px,3.4vw,48px);line-height:1.05}.guide-card>p:has(>.button){width:100%}.guide-card .button{width:100%;min-height:54px}.inner-dark-page .guide-card>p:has(>.button)+h3{margin-top:16px;margin-bottom:8px}.inner-dark-page .guide-card>h3+p{margin-top:0}html body :is(.button,.mobile-actions a,.category-buttons button,.author-home .ed-visit .ed-book,.author-home .tuner-power,.cafe-dialog-trigger,.dish-carousel-controls button){background:transparent;color:#edcc94;border:1.5px solid #edcc94a6;border-radius:999px;box-shadow:none;justify-content:center;text-align:center}html body :is(.cafe-dialog-trigger,.author-home .tuner-power){padding:8px 18px}html body :is(.button,.mobile-actions a,.category-buttons button,.author-home .ed-visit .ed-book,.author-home .tuner-power,.cafe-dialog-trigger,.dish-carousel-controls button):is(:hover,:focus-visible):not(:disabled){background:transparent;color:#fff0c9;border-color:#fff0c9}html body :is(.category-buttons button,.author-home .tuner-power)[aria-pressed=true]{background:#e8c58d22;color:#fff0c9;border-color:#edcc94}html body .tuner-power>svg{display:none}\n')
           for pattern in ('*.html', '*.txt'):
               for page in site.rglob(pattern):
                   data = page.read_bytes()
