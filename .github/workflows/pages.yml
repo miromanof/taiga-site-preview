@@ -118,32 +118,8 @@ jobs:
           label = 'Заказать в Яндекс Еде'
           tail = 'Просто наслаждайтесь вкусным блюдом!'
           nodes = [
-              ['
-        with:
-          path: site
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: deploy
-, 'p', None, {'children': text}],
-              ['
-        with:
-          path: site
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: deploy
-, 'a', None, {'className': 'button', 'href': url, 'children': label}],
+              ['$', 'p', None, {'children': text}],
+              ['$', 'a', None, {'className': 'button', 'href': url, 'children': label}],
           ]
           extra = ',' + ','.join(json.dumps(node, ensure_ascii=False, separators=(',', ':')) for node in nodes)
           original = tail + '"}]'
