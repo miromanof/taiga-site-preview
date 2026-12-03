@@ -77,6 +77,34 @@ jobs:
               if flight in data:
                   page.write_text(data.replace(flight, ''))
           PY
+      - name: Replace the demo booking form with contact instructions
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          booking = Path('site/booking')
+          old = 'Укажи пожелания к визиту. Для подтверждения бронирования позвони в кафе.'
+          new = 'Забронировать столик просто. Позвоните нам, и мы подберём удобное время и подтвердим бронь.'
+          html = booking / 'index.html'
+          data, count = re.subn(r'<div class="two-col"><form\b.*?</form>', '<div class="booking-content">', html.read_text(), count=1, flags=re.S)
+          assert count == 1
+          node = r'\["\$","\$L[0-9a-f]+",null,\{\}\],'
+          prefix = '"className":"two-col","children":['
+          replacement = '"className":"booking-content","children":['
+          escape = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
+          pattern = re.escape(escape(prefix)) + re.escape(escape('["$","$L')) + r'[0-9a-f]+' + re.escape(escape('",null,{}],'))
+          data, count = re.subn(pattern, lambda _: escape(replacement), data)
+          assert count >= 1
+          html.write_text(data.replace(old, new))
+          for page in booking.rglob('*.txt'):
+              data = page.read_text()
+              if old in data:
+                  data, count = re.subn(re.escape(prefix) + node, replacement, data)
+                  assert count >= 1, page
+                  page.write_text(data.replace(old, new))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
