@@ -310,6 +310,27 @@ jobs:
                   if css.name.encode() in data:
                       page.write_bytes(data.replace(css.name.encode(), revised.name.encode()))
           PY
+      - name: Rename the career application button
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          old = 'Подготовить письмо'
+          new = 'Отправить заявку'
+          page = site / 'work/index.html'
+          html = page.read_text()
+          chunk = next(p for p in (site / '_next/static/chunks/app/work').glob('page-*.js') if old in p.read_text())
+          updated = chunk.with_stem(chunk.stem + '-apply')
+          updated.write_text(chunk.read_text().replace(old, new))
+          chunk.write_bytes(updated.read_bytes())
+          assert old in html
+          page.write_text(html.replace(old, new))
+          for pattern in ('*.html', '*.txt'):
+              for item in site.rglob(pattern):
+                  data = item.read_bytes()
+                  if chunk.name.encode() in data:
+                      item.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
