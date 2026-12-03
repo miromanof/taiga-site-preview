@@ -173,7 +173,7 @@ jobs:
           old = 'На сайте упомянута программа лояльности для гидов и партнеров. Конкретные ставки, комиссии, ограничения и правила в прочитанных материалах не опубликованы. Их необходимо согласовать с кафе.'
           title = 'Личный виртуальный счёт'
           copy = '7% от общего чека группы начисляются бонусами на ваш счёт. Бонусами можно оплатить до 100% своих заказов, включая блюда, алкоголь и сувениры.'
-          link = {'className': 'button', 'href': 'tel:+79915420132', 'children': 'Присоединиться'}
+          link = {'className': 'button', 'href': 'https://m1.iiko.cards/L/093183', 'children': 'Присоединиться'}
           encode = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
           node = lambda tag, props: json.dumps(['$', tag, None, props], ensure_ascii=False, separators=(',', ':'))
           before = node('p', {'children': old})
