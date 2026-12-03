@@ -119,7 +119,7 @@ jobs:
           tail = 'Просто наслаждайтесь вкусным блюдом!'
           nodes = [
               ['$', 'p', None, {'children': text}],
-              ['$', 'a', None, {'className': 'button', 'href': url, 'children': label}],
+              ['$', 'a', None, {'className': 'button', 'href': url, 'target': '_blank', 'rel': 'noopener noreferrer', 'children': label}],
           ]
           extra = ',' + ','.join(json.dumps(node, ensure_ascii=False, separators=(',', ':')) for node in nodes)
           original = tail + '"}]'
@@ -129,7 +129,7 @@ jobs:
           html = home.read_text()
           html_tail = tail + '</p>'
           assert html_tail in html and encode(original) in html
-          markup = f'<p>{text}</p><a class="button" href="{escape(url)}">{label}</a>'
+          markup = f'<p>{text}</p><a class="button" href="{escape(url)}" target="_blank" rel="noopener noreferrer">{label}</a>'
           home.write_text(html.replace(html_tail, html_tail + markup, 1).replace(encode(original), encode(revised)))
           for page in menu.rglob('*.txt'):
               data = page.read_text()
