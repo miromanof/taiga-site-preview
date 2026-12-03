@@ -188,6 +188,32 @@ jobs:
               if before in data:
                   data_page.write_text(data.replace(before, after))
           PY
+      - name: Link guide visit enquiries to MAX
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          folder = Path('site/guides')
+          old_href = '/taiga-site-preview/booking/?audience=guide'
+          old_label = 'Проверить демонстрационную заявку'
+          url = 'https://max.ru/u/f9LHodD0cOLqMxpiEUypKRDeLTY77XC5xSaGtPFDzx3cmMeS-z61iDqdCZ8'
+          new_label = 'Всегда на связи'
+          old = {'className': 'button', 'href': old_href, 'children': old_label}
+          new = {'className': 'button', 'href': url, 'target': '_blank', 'rel': 'noopener noreferrer', 'children': new_label}
+          serialize = lambda props: json.dumps(props, ensure_ascii=False, separators=(',', ':'))
+          escape = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
+          homepage = folder / 'index.html'
+          html = homepage.read_text()
+          markup = f'<a class="button" href="{old_href}">{old_label}</a>'
+          assert markup in html and escape(serialize(old)) in html
+          updated = f'<a class="button" href="{url}" target="_blank" rel="noopener noreferrer">{new_label}</a>'
+          homepage.write_text(html.replace(markup, updated).replace(escape(serialize(old)), escape(serialize(new))))
+          for page in folder.rglob('*.txt'):
+              data = page.read_text()
+              if serialize(old) in data:
+                  page.write_text(data.replace(serialize(old), serialize(new)))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
