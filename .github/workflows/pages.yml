@@ -27,8 +27,8 @@ jobs:
 
           site = Path('site')
           stylesheet = next(p for p in (site / '_next/static/css').glob('*.css') if b'.author-home .ed-book{border-radius:999px}' in p.read_bytes())
-          updated = stylesheet.with_stem(stylesheet.stem + '-visit-columns')
-          updated.write_bytes(stylesheet.read_bytes() + b'\n.author-home .ed-visit .ed-book{display:inline-flex;min-height:44px;padding:10px 22px;justify-content:center;background:transparent;color:#edcc94;border:1px solid #edcc9480;box-shadow:none;transition:border-color .2s,color .2s}.author-home .ed-visit .ed-book:is(:hover,:focus-visible){background:transparent;border-color:#edcc94;color:#fff0c9}.author-home .ed-visit-details{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:12px clamp(16px,2vw,32px);align-items:center;justify-items:start}.ed-visit-details>p{grid-area:1/1;margin:0}.ed-visit-details>.ed-phone{grid-area:2/1;font-size:clamp(18px,2vw,26px);white-space:nowrap}.author-home .ed-visit-details>.ed-book{grid-area:1/2;margin:0}.ed-visit-details>.ed-link{grid-area:2/2}@media(min-width:768px){.author-home .ed-visit{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(max-width:767px){.author-home .ed-visit-details>.ed-book{padding-inline:12px;letter-spacing:.08em}}@media(max-width:359px){.author-home .ed-visit-details{display:flex;flex-direction:column;align-items:flex-start}}\n')
+          updated = stylesheet.with_stem(stylesheet.stem + '-guide-card-sizing')
+          updated.write_bytes(stylesheet.read_bytes() + b'\n.author-home .ed-visit .ed-book{display:inline-flex;min-height:44px;padding:10px 22px;justify-content:center;background:transparent;color:#edcc94;border:1px solid #edcc9480;box-shadow:none;transition:border-color .2s,color .2s}.author-home .ed-visit .ed-book:is(:hover,:focus-visible){background:transparent;border-color:#edcc94;color:#fff0c9}.author-home .ed-visit-details{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:12px clamp(16px,2vw,32px);align-items:center;justify-items:start}.ed-visit-details>p{grid-area:1/1;margin:0}.ed-visit-details>.ed-phone{grid-area:2/1;font-size:clamp(18px,2vw,26px);white-space:nowrap}.author-home .ed-visit-details>.ed-book{grid-area:1/2;margin:0}.ed-visit-details>.ed-link{grid-area:2/2}@media(min-width:768px){.author-home .ed-visit{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}@media(max-width:767px){.author-home .ed-visit-details>.ed-book{padding-inline:12px;letter-spacing:.08em}}@media(max-width:359px){.author-home .ed-visit-details{display:flex;flex-direction:column;align-items:flex-start}}.inner-dark-page .guide-card :is(h2,h3){font-size:clamp(36px,3.4vw,48px);line-height:1.05}.guide-card>p:has(>.button){width:100%}.guide-card .button{width:100%;min-height:54px}\n')
           for pattern in ('*.html', '*.txt'):
               for page in site.rglob(pattern):
                   data = page.read_bytes()
@@ -171,8 +171,8 @@ jobs:
 
           folder = Path('site/guides')
           old = 'На сайте упомянута программа лояльности для гидов и партнеров. Конкретные ставки, комиссии, ограничения и правила в прочитанных материалах не опубликованы. Их необходимо согласовать с кафе.'
-          title = 'Личный виртуальный счёт'
-          copy = '7% от общего чека группы начисляются бонусами на ваш счёт. Бонусами можно оплатить до 100% своих заказов, включая блюда, алкоголь и сувениры.'
+          title = 'Личный счёт'
+          copy = '7% от общего чека группы начисляются бонусами.'
           link = {'className': 'button', 'href': 'https://m1.iiko.cards/L/093183', 'children': 'Присоединиться'}
           encode = lambda value: json.dumps(value, ensure_ascii=False)[1:-1]
           node = lambda tag, props: json.dumps(['$', tag, None, props], ensure_ascii=False, separators=(',', ':'))
