@@ -331,6 +331,54 @@ jobs:
                   if chunk.name.encode() in data:
                       item.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
           PY
+      - name: Apply souvenir shop prices
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          site = Path('site')
+          prices = {"12":"285 ₽","13":"250 ₽","24":"990 ₽","25":"585 ₽","26":"200 ₽","27":"200 ₽","28":"240 ₽","29":"275 ₽","30":"240 ₽","31":"200 ₽","32":"295 ₽","33":"295 ₽","34":"295 ₽","36":"295 ₽","37":"295 ₽","38":"155 ₽","39":"165 ₽","40":"45 г — 125 ₽ / 200 г — 205 ₽","41":"1 295 ₽","42":"1 295 ₽","43":"95 ₽","44":"45 ₽","45":"55 ₽","46":"1 990 ₽","54":"1 990 ₽","58":"465 ₽","59":"725 ₽","60":"140 ₽"}
+          placeholder = 'Цену уточни в лавке'
+          price_class = 'souvenir-price'
+          page = site / 'about/index.html'
+          card_pattern = r'<article class="souvenir-card">.*?</article>'
+          asset_pattern = r'/souvenir-(\d+)\.webp'
+          seen = set()
+
+          def update_card(match):
+              card = match[0]
+              asset = re.search(asset_pattern, card)
+              if not asset or asset[1] not in prices:
+                  return card
+              old = f'<span class="{price_class}">{placeholder}</span>'
+              assert card.count(old) == 1, asset[1]
+              seen.add(asset[1])
+              return card.replace(old, f'<span class="{price_class}">{prices[asset[1]]}</span>')
+
+          html = re.sub(card_pattern, update_card, page.read_text(), flags=re.S)
+          assert seen == prices.keys(), prices.keys() - seen
+          page.write_text(html)
+
+          chunk = next(p for p in (site / '_next/static/chunks/app/about').glob('page-*.js') if placeholder in p.read_text())
+          js = chunk.read_text()
+          match = re.search(r'description:\w+,image:(\w+)\}\)=>', js)
+          assert match
+          old = 'className:"souvenir-price",children:' + json.dumps(placeholder, ensure_ascii=False)
+          assert js.count(old) == 1
+          asset = match[1]
+          lookup = json.dumps(prices, ensure_ascii=False, separators=(',', ':'))
+          new = f'className:"souvenir-price",children:({lookup})[{asset}.slice(-7,-5)]??' + json.dumps(placeholder, ensure_ascii=False)
+          updated = chunk.with_stem(chunk.stem + '-shop-prices')
+          updated.write_text(js.replace(old, new))
+          chunk.write_bytes(updated.read_bytes())
+          for pattern in ('*.html', '*.txt'):
+              for item in site.rglob(pattern):
+                  data = item.read_bytes()
+                  if chunk.name.encode() in data:
+                      item.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
