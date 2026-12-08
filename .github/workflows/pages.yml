@@ -397,6 +397,11 @@ jobs:
                   if chunk.name.encode() in data:
                       item.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
           PY
+      - name: Install updated menu photos
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/zharekha.webp" -o "site/assets/menu/zharekha.webp"
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/taiga-wok.webp" -o "site/assets/menu/taiga-wok.webp"
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/smoked-omul-pasta.webp" -o "site/assets/menu/smoked-omul-pasta.webp"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
