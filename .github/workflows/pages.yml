@@ -418,6 +418,35 @@ jobs:
                           'Атмосферная иллюстрация сувениров: кружка, магниты и изделия с мотивами тайги'.encode(),
                           'Чай «Байкал», набор дрип-пакетов, бутылка и наклейки из сувенирной лавки'.encode()))
           PY
+      - name: Normalize Russian spelling across the site
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          site = Path('site')
+          files = [p for p in site.rglob('*') if p.suffix in {'.html', '.txt', '.js', '.json', '.xml', '.css', '.svg'}]
+          translations = str.maketrans('ёЁ', 'еЕ')
+          renamed = {}
+          for path in files:
+              original = path.read_text(encoding='utf-8')
+              updated = original.translate(translations)
+              if original == updated:
+                  continue
+              path.write_text(updated, encoding='utf-8')
+              if path.suffix in {'.js', '.css'} and '_next' in path.parts:
+                  revised = path.with_stem(path.stem + '-plain-e')
+                  revised.write_text(updated, encoding='utf-8')
+                  renamed[path.name] = revised.name
+          for path in files:
+              if path.suffix not in {'.html', '.txt'}:
+                  continue
+              original = path.read_text(encoding='utf-8')
+              updated = original
+              for old, new in renamed.items():
+                  updated = updated.replace(old, new)
+              if updated != original:
+                  path.write_text(updated, encoding='utf-8')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
