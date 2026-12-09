@@ -296,10 +296,12 @@ jobs:
           owner_href = '/taiga-site-preview/legal/details/'
           anchor = f'<a href="{owner_href}">{owner}</a>'
           owner_node = dump(['$', 'a', None, {'href': owner_href, 'children': owner}])
-          gift_node = dump(['$', 'a', None, {'href': href, 'children': label}])
+          renamed_owner = 'Реквизиты'
+          renamed_anchor = anchor.replace(owner, renamed_owner)
+          renamed_owner_node = dump(['(['$', 'a', None, {'href': href, 'children': label}])
           for page in site.rglob('*.html'):
               data = page.read_text()
-              updated = data.replace(anchor, anchor + f'<a href="{href}">{label}</a>').replace(escaped(owner_node), escaped(owner_node + ',' + gift_node))
+              updated = data.replace(anchor, renamed_anchor + f'<a href="{href}">{label}</a>').replace(escaped(owner_node), escaped(renamed_owner_node + ',' + gift_node))
               if page.parent == gift:
                   updated = updated.replace(f'href="{href}">Политика обработки персональных данных', 'href="/taiga-site-preview/legal/privacy/">Политика обработки персональных данных')
                   updated = updated.replace(escaped(dump({'href': href, 'children': 'Политика обработки персональных данных'})), escaped(dump({'href': '/taiga-site-preview/legal/privacy/', 'children': 'Политика обработки персональных данных'})))
@@ -307,7 +309,209 @@ jobs:
                   page.write_text(updated)
           for page in site.rglob('*.txt'):
               data = page.read_text()
-              updated = data.replace(owner_node, owner_node + ',' + gift_node)
+              updated = data.replace(owner_node, renamed_owner_node + ',' + gift_node)
+              if page.is_relative_to(gift):
+                  updated = updated.replace(dump({'href': href, 'children': 'Политика обработки персональных данных'}), dump({'href': '/taiga-site-preview/legal/privacy/', 'children': 'Политика обработки персональных данных'}))
+              if updated != data:
+                  page.write_text(updated)
+          PY
+      - name: Apply guide card typography and spacing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          css = next(p for p in (site / '_next/static/css').glob('*.css') if b'.guide-cards{display:grid' in p.read_bytes())
+          revised = css.with_stem(css.stem + '-shared-button-style-footer-line')
+          revised.write_bytes(css.read_bytes() + b'\n.inner-dark-page .guide-card :is(h2,h3){font-size:clamp(36px,3.4vw,48px);line-height:1.05}.guide-card>p:has(>.button){width:100%}.guide-card .button{width:100%;min-height:54px}.inner-dark-page .guide-card>p:has(>.button)+h3{margin-top:16px;margin-bottom:8px}.inner-dark-page .guide-card>h3+p{margin-top:0}html body:has(.header-balanced) :is(.button,.mobile-actions a,.category-buttons button,.author-home .ed-visit .ed-book,.author-home .tuner-power,.cafe-dialog-trigger,.dish-carousel-controls button){background:transparent;color:#edcc94;border:2px solid #edcc94a6;border-radius:999px;box-shadow:none;justify-content:center;text-align:center}html body:has(.header-balanced) :is(.cafe-dialog-trigger,.author-home .tuner-power){padding:8px 18px}html body:has(.header-balanced) :is(.button,.mobile-actions a,.category-buttons button,.author-home .ed-visit .ed-book,.author-home .tuner-power,.cafe-dialog-trigger,.dish-carousel-controls button):is(:hover,:focus-visible):not(:disabled){background:transparent;color:#fff0c9;border-color:#fff0c9}html body:has(.header-balanced) :is(.category-buttons button,.author-home .tuner-power)[aria-pressed=true]{background:#e8c58d22;color:#fff0c9;border-color:#edcc94}html body .tuner-power>svg{display:none}html body .author-home .place-video-stage .ed-place-copy>.cafe-dialog-trigger{font-size:16px;padding:5px 12px}html body:has(.header-balanced) :is(.menu-page,.inner-dark-page,.legal-page) .button{min-height:44px;padding:10px 22px;background:transparent;color:#edcc94;border:2px solid #edcc94a6;border-radius:999px;box-shadow:none;font:500 12px/1.3 \'Taiga Condensed\',sans-serif;letter-spacing:.14em;text-transform:uppercase}html body:has(.header-balanced) :is(.menu-page,.inner-dark-page,.legal-page) .button:is(:hover,:focus-visible):not(:disabled){background:transparent;color:#fff0c9;border-color:#fff0c9}\n')
+          with revised.open('ab') as styles:
+              styles.write(b'\n.souvenir-price.dish-price{font-size:36px;white-space:pre-line}\n.author-home .dish-carousel .carousel-dish .ed-photo{box-shadow:0 6px 16px -5px rgba(0,0,0,.32)}\n.author-home .dish-carousel .carousel-dish > .ed-caption{display:none}\n.author-home .ed-shop .ed-shop-visual img{height:auto!important;min-height:0!important;object-fit:contain}.author-home .ed-shop .ed-shop-body>.ed-shop-copy{grid-row:1!important;grid-column:2!important;align-self:end;border-radius:16px;border:0;box-shadow:0 10px 32px rgb(0 0 0 / 35%)}@media(max-width:767px){.author-home .ed-shop .ed-shop-body>.ed-shop-copy{grid-row:2!important;grid-column:1!important}.author-home .ed-shop .ed-shop-visual img{min-height:340px!important;object-position:center top}}\n.author-home :is(.ed-travel-body h2,.ed-shop h2,.ed-visit h2,#place-title){font-size:clamp(36px,4.7vw,72px)!important;line-height:1.08}@media(max-width:767px){.author-home :is(.ed-travel-body h2,.ed-shop h2,.ed-visit h2,#place-title){font-size:clamp(36px,9vw,56px)!important}}\nhtml body:has(.header-balanced) .author-home .tuner-power:is([aria-pressed=true],:active){background:#edcc94;color:#0b1510;border-color:#edcc94}\n.author-home>section.ed-visit{display:none!important}\n@media(min-width:1024px){.site-footer .footer-main .footer-legal nav{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:max-content;column-gap:32px;justify-items:start}}\n@media(min-width:768px){.author-home .ed-food-heading>div{left:73.76%!important;right:auto!important;width:23.78%!important;max-width:260px;transform:none}}\n.site-footer{border-top:0}\n')
+          css.write_bytes(revised.read_bytes())
+          for pattern in ('*.html', '*.txt'):
+              for page in site.rglob(pattern):
+                  data = page.read_bytes()
+                  if css.name.encode() in data:
+                      page.write_bytes(data.replace(css.name.encode(), revised.name.encode()))
+          PY
+      - name: Rename the career application button
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          old = 'Подготовить письмо'
+          new = 'Отправить заявку'
+          page = site / 'work/index.html'
+          html = page.read_text()
+          chunk = next(p for p in (site / '_next/static/chunks/app/work').glob('page-*.js') if old in p.read_text())
+          updated = chunk.with_stem(chunk.stem + '-apply')
+          updated.write_text(chunk.read_text().replace(old, new))
+          chunk.write_bytes(updated.read_bytes())
+          assert old in html
+          page.write_text(html.replace(old, new))
+          for pattern in ('*.html', '*.txt'):
+              for item in site.rglob(pattern):
+                  data = item.read_bytes()
+                  if chunk.name.encode() in data:
+                      item.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
+          PY
+      - name: Apply souvenir shop prices
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          site = Path('site')
+          prices = {"10":"250 ₽","12":"285 ₽","13":"250 ₽","14":"175 ₽","15":"300 ₽","16":"300 ₽","18":"175 ₽","19":"175 ₽","24":"990 ₽","25":"585 ₽","26":"200 ₽","27":"200 ₽","28":"240 ₽","29":"275 ₽","30":"240 ₽","31":"200 ₽","32":"295 ₽","33":"295 ₽","34":"295 ₽","35":"Зимний — 2 395 ₽\nЛетний — 1 295 ₽","36":"295 ₽","37":"295 ₽","38":"155 ₽","39":"165 ₽","40":"45 г — 125 ₽\n200 г — 205 ₽","41":"1 295 ₽","42":"1 295 ₽","43":"95 ₽","44":"45 ₽","45":"55 ₽","46":"1 990 ₽","54":"1 990 ₽","58":"465 ₽","59":"725 ₽","60":"140 ₽","61":"950 ₽","06":"300 ₽","07":"300 ₽","09":"595 ₽"}
+          placeholder = 'Цену уточни в лавке'
+          price_class = 'souvenir-price'
+          page = site / 'about/index.html'
+          card_pattern = r'<article class="souvenir-card">.*?</article>'
+          asset_pattern = r'/souvenir-(\d+)\.webp'
+          seen = set()
+
+          def update_card(match):
+              card = match[0]
+              asset = re.search(asset_pattern, card)
+              if not asset or asset[1] not in prices:
+                  return card
+              old = f'<span class="{price_class}">{placeholder}</span>'
+              assert card.count(old) == 1, asset[1]
+              seen.add(asset[1])
+              return card.replace(old, f'<span class="{price_class} dish-price">{prices[asset[1]]}</span>')
+
+          html = re.sub(card_pattern, update_card, page.read_text(), flags=re.S)
+          assert seen == prices.keys(), prices.keys() - seen
+          removed_ids = {'01', '02', '03', '04', '05', '21', '22', '23'}
+          html = re.sub(
+              card_pattern,
+              lambda match: '' if re.search(asset_pattern, match[0])[1] in removed_ids else match[0],
+              html, flags=re.S,
+          )
+          count = len(re.findall(card_pattern, html, flags=re.S))
+          assert count == 54
+          html = html.replace('Найдено: <!-- -->62</p>', f'Найдено: <!-- -->{count}</p>')
+          button = '<button type="button" aria-pressed="false" aria-controls="souvenir-products">Фигурки</button>'
+          assert html.count(button) == 1
+          page.write_text(html.replace(button, ''))
+
+          chunk = next(p for p in (site / '_next/static/chunks/app/about').glob('page-*.js') if placeholder in p.read_text())
+          js = chunk.read_text()
+          js, removed = re.subn(r'\{title:[^{}]*,category:"Фигурки"\},', '', js)
+          assert removed == len(removed_ids)
+          assert js.count(',"Фигурки"') == 1
+          js = js.replace(',"Фигурки"', '')
+          match = re.search(r'description:\w+,image:(\w+)\}\)=>', js)
+          assert match
+          old = 'className:"souvenir-price",children:' + json.dumps(placeholder, ensure_ascii=False)
+          assert js.count(old) == 1
+          asset = match[1]
+          lookup = json.dumps(prices, ensure_ascii=False, separators=(',', ':'))
+          value = f'({lookup})[{asset}.slice(-7,-5)]'
+          new = '...((price)=>({className:"souvenir-price"+(price?" dish-price":""),children:price??' + json.dumps(placeholder, ensure_ascii=False) + f'}}))({value})'
+          updated = chunk.with_stem(chunk.stem + '-shop-without-figurines')
+          updated.write_text(js.replace(old, new))
+          chunk.write_bytes(updated.read_bytes())
+          for pattern in ('*.html', '*.txt'):
+              for item in site.rglob(pattern):
+                  data = item.read_bytes()
+                  if chunk.name.encode() in data:
+                      item.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
+          PY
+      - name: Install updated menu photos
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/zharekha.webp" -o "site/assets/menu/zharekha.webp"
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/taiga-wok.webp" -o "site/assets/menu/taiga-wok.webp"
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/smoked-omul-pasta.webp" -o "site/assets/menu/smoked-omul-pasta.webp"
+      - name: Install the new souvenir shop photo
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/souvenir-baikal.webp" -o site/assets/editorial/souvenir-baikal.webp
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          old = b'souvenir-still-life.png'
+          assert old in (site / 'index.html').read_bytes()
+          for pattern in ('*.html', '*.txt'):
+              for page in site.glob(pattern):
+                  data = page.read_bytes()
+                  if old in data:
+                      page.write_bytes(data.replace(old, b'souvenir-baikal.webp').replace(
+                          'Атмосферная иллюстрация сувениров: кружка, магниты и изделия с мотивами тайги'.encode(),
+                          'Чай «Байкал», набор дрип-пакетов, бутылка и наклейки из сувенирной лавки'.encode()))
+          PY
+      - name: Normalize Russian spelling across the site
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          site = Path('site')
+          files = [p for p in site.rglob('*') if p.suffix in {'.html', '.txt', '.js', '.json', '.xml', '.css', '.svg'}]
+          translations = str.maketrans('ёЁ', 'еЕ')
+          renamed = {}
+          for path in files:
+              original = path.read_text(encoding='utf-8')
+              updated = original.translate(translations)
+              if original == updated:
+                  continue
+              path.write_text(updated, encoding='utf-8')
+              if path.suffix in {'.js', '.css'} and '_next' in path.parts:
+                  revised = path.with_stem(path.stem + '-plain-e')
+                  revised.write_text(updated, encoding='utf-8')
+                  renamed[path.name] = revised.name
+          for path in files:
+              if path.suffix not in {'.html', '.txt'}:
+                  continue
+              original = path.read_text(encoding='utf-8')
+              updated = original
+              for old, new in renamed.items():
+                  updated = updated.replace(old, new)
+              if updated != original:
+                  path.write_text(updated, encoding='utf-8')
+          PY
+      - name: Refresh cached document links
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          site = Path('site')
+          version = '20261209-3'
+          url = r'/taiga-site-preview/legal/(?:privacy|consent|cookies|details|gift-certificates)/'
+          for path in site.rglob('*'):
+              if path.suffix not in {'.html', '.txt'}:
+                  continue
+              original = path.read_text(encoding='utf-8')
+              revised = re.sub(r'(href=")(' + url + r')(?=")', r'\1\2?docs=' + version, original)
+              for prefix, suffix in [('"href":"', '"'), (r'\"href\":\"', r'\"')]:
+                  pattern = '(' + re.escape(prefix) + ')(' + url + ')(?=' + re.escape(suffix) + ')'
+                  revised = re.sub(pattern, r'\1\2?docs=' + version, revised)
+              if revised != original:
+                  path.write_text(revised, encoding='utf-8')
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
+, 'a', None, {'href': owner_href, 'children': renamed_owner}])
+          gift_node = dump(['$', 'a', None, {'href': href, 'children': label}])
+          for page in site.rglob('*.html'):
+              data = page.read_text()
+              updated = data.replace(anchor, anchor + f'<a href="{href}">{label}</a>').replace(escaped(owner_node), escaped(renamed_owner_node + ',' + gift_node))
+              if page.parent == gift:
+                  updated = updated.replace(f'href="{href}">Политика обработки персональных данных', 'href="/taiga-site-preview/legal/privacy/">Политика обработки персональных данных')
+                  updated = updated.replace(escaped(dump({'href': href, 'children': 'Политика обработки персональных данных'})), escaped(dump({'href': '/taiga-site-preview/legal/privacy/', 'children': 'Политика обработки персональных данных'})))
+              if updated != data:
+                  page.write_text(updated)
+          for page in site.rglob('*.txt'):
+              data = page.read_text()
+              updated = data.replace(owner_node, renamed_owner_node + ',' + gift_node)
               if page.is_relative_to(gift):
                   updated = updated.replace(dump({'href': href, 'children': 'Политика обработки персональных данных'}), dump({'href': '/taiga-site-preview/legal/privacy/', 'children': 'Политика обработки персональных данных'}))
               if updated != data:
