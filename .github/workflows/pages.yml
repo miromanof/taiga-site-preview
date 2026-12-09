@@ -459,6 +459,26 @@ jobs:
               if updated != original:
                   path.write_text(updated, encoding='utf-8')
           PY
+      - name: Refresh cached document links
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          site = Path('site')
+          version = '20261209'
+          url = r'/taiga-site-preview/legal/(?:privacy|consent|cookies|details|gift-certificates)/'
+          for path in site.rglob('*'):
+              if path.suffix not in {'.html', '.txt'}:
+                  continue
+              original = path.read_text(encoding='utf-8')
+              revised = re.sub(r'(href=")(' + url + r')(?=")', r'\1\2?docs=' + version, original)
+              for prefix, suffix in [('"href":"', '"'), (r'\"href\":\"', r'\"')]:
+                  pattern = '(' + re.escape(prefix) + ')(' + url + ')(?=' + re.escape(suffix) + ')'
+                  revised = re.sub(pattern, r'\1\2?docs=' + version, revised)
+              if revised != original:
+                  path.write_text(revised, encoding='utf-8')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
