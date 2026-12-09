@@ -232,7 +232,7 @@ jobs:
                   item.rename(item.with_name(item.name.replace('privacy', 'gift-certificates')))
           for item in gift.rglob('*'):
               if item.is_file():
-                  item.write_text(item.read_text().replace('/legal/privacy/', '/legal/gift-certificates/').replace('"privacy"', '"gift-certificates"').replace('\\"privacy\\"', '\\"gift-certificates\\"'))
+                  item.write_text(item.read_text().replace('/legal/privacy/', '/legal/gift-certificates/').replace('_next/static/chunks/app/legal/gift-certificates/', '_next/static/chunks/app/legal/privacy/').replace('"privacy"', '"gift-certificates"').replace('\\"privacy\\"', '\\"gift-certificates\\"'))
 
           dump = lambda value: json.dumps(value, ensure_ascii=False, separators=(',', ':'))
           escaped = lambda value: dump(value)[1:-1]
