@@ -237,7 +237,19 @@ jobs:
           dump = lambda value: json.dumps(value, ensure_ascii=False, separators=(',', ':'))
           escaped = lambda value: dump(value)[1:-1]
           prefix = '["$","article",null,{"className":"legal-document"'
-          end = dump('. Дата подготовки: 25 октября 2026 года.') + ']}]]}]'
+          flight_script = re.compile(r'(self\.__next_f\.push\()(\[1,.*?\])(\)</script>)', re.S)
+
+          def replace_article(payload, article):
+              start = payload.index(prefix)
+              _, length = json.JSONDecoder().raw_decode(payload[start:])
+              return payload[:start] + article + payload[start + length:]
+
+          def replace_flight_script(match, article):
+              packet = json.loads(match[2])
+              if prefix not in packet[1]:
+                  return match[0]
+              packet[1] = replace_article(packet[1], article)
+              return match[1] + dump(packet).replace('<', r'\u003c') + match[3]
           titles = {'privacy': 'Политика обработки персональных данных', 'cookies': 'Cookie и технические данные', 'details': 'Реквизиты и информация о владельце', 'gift-certificates': 'Политика обработки персональных данных'}
           for key, document in documents.items():
               title = document['title']
@@ -259,9 +271,9 @@ jobs:
               page = folder / 'index.html'
               data, count = re.subn(r'<article class="legal-document">.*?</article>', lambda _: markup, page.read_text(), count=1, flags=re.S)
               assert count == 1, key
-              start = data.index(escaped(prefix))
-              stop = data.index(escaped(end), start) + len(escaped(end))
-              data = data[:start] + escaped(article) + data[stop:]
+              updated = flight_script.sub(lambda match: replace_flight_script(match, article), data)
+              assert updated != data, key
+              data = updated
               data = data.replace(titles[key] + ' | Тайга', title + ' | Тайга')
               page.write_text(data)
               for segment in folder.rglob('*.txt'):
