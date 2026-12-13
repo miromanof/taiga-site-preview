@@ -1003,15 +1003,20 @@ jobs:
           page = site / 'about/index.html'
           seen = set()
 
+          glue = re.compile(r'(?<![\w-])(а|и|но|да|или|либо|зато|однако|что|чтобы|как|если|когда|хотя|пока|словно|будто|чем|где|в|во|к|ко|с|со|у|о|об|обо|от|до|за|из|на|по|под|над|без|для|при|про|через|перед|после|между|около|вокруг|вместо|кроме)[ \u00a0]+(?=[«„“А-Яа-яЁё0-9])', re.I)
+          def keep_with_next(text):
+              return glue.sub(lambda match: match[1] + '\u00a0', text)
+
           def rewrite_card(match):
               card = match[0]
               key = re.search(r'/souvenir-(\d+)\.webp', card)[1]
               description = descriptions[key]
               def rewrite_text(part):
                   title = html.escape(names[key], quote=False) if key in names else part[1]
+                  title = keep_with_next(title)
                   if key != '54':
                       title = re.sub(r'^(.+? )(«[^»]+».*)$', r'\1<span style="display:block">\2</span>', title)
-                  return '<h3>' + title + '</h3>' + ('<p>' + html.escape(description, quote=False) + '</p>' if description else '')
+                  return '<h3>' + title + '</h3>' + ('<p>' + html.escape(keep_with_next(description), quote=False) + '</p>' if description else '')
               card, count = re.subn(r'<h3>([^<]+)</h3><p>[^<]*</p>', rewrite_text, card)
               assert count == 1, key
               if key in names:
@@ -1041,7 +1046,14 @@ jobs:
 
           result, count = re.subn(r'(?:<article class="souvenir-card">.*?</article>)+', description_order, result, flags=re.S)
           assert count == 1, count
+          old_intro = 'Сувениры местных мастеров и изделия собственного производства. Лавка находится у входа в кафе — загляни до или после обеда.'
+          new_intro = 'Сувениры местных мастеров и изделия собственного производства. Лавка находится у входа в кафе — загляни до или после обеда.'
+          result = result.replace(old_intro, new_intro)
           page.write_text(result)
+          for data in page.parent.rglob('*.txt'):
+              original = data.read_text(encoding='utf-8')
+              if old_intro in original:
+                  data.write_text(original.replace(old_intro, new_intro), encoding='utf-8')
           chunk_name = re.search(r'(page-[\w-]+-shop-without-figurines\.js)', result)[1]
           chunk, = site.rglob(chunk_name)
           seen.clear()
@@ -1069,7 +1081,12 @@ jobs:
           heading = '(0,t.jsx)("h3",{children:e})'
           assert js.count(heading) == 1
           js = js.replace(heading, '(0,t.jsx)("h3",{children:((match)=>match?[match[1],(0,t.jsx)("span",{style:{display:"block"},children:match[2]}, "name")]:e)(s.endsWith("/souvenir-54.webp")?null:e.match(/^(.+? )(«[^»]+».*)$/))})')
-          updated = chunk.with_name('page-shop-thermos-heading.js')
+          glue_js = r'(?<![А-Яа-яЁё0-9_-])(а|и|но|да|или|либо|зато|однако|что|чтобы|как|если|когда|хотя|пока|словно|будто|чем|где|в|во|к|ко|с|со|у|о|об|обо|от|до|за|из|на|по|под|над|без|для|при|про|через|перед|после|между|около|вокруг|вместо|кроме)[ \u00a0]+(?=[«„“А-Яа-яЁё0-9])'
+          format_text = '(value=>value.replace(/' + glue_js + '/gi,"$1\\u00a0"))'
+          js = js.replace('children:match[2]', 'children:' + format_text + '(match[2])', 1)
+          js = js.replace(']:e)(s.endsWith("/souvenir-54.webp")', ']:' + format_text + '(e))(s.endsWith("/souvenir-54.webp")', 1)
+          js = js.replace('i?(0,t.jsx)("p",{children:i})', 'i?(0,t.jsx)("p",{children:' + format_text + '(i)})', 1)
+          updated = chunk.with_name('page-shop-typography.js')
           updated.write_text(js)
           chunk.write_text(js)
           for pattern in ('*.html', '*.txt'):
