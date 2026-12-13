@@ -1014,7 +1014,7 @@ jobs:
               def rewrite_text(part):
                   title = html.escape(names[key], quote=False) if key in names else part[1]
                   title = keep_with_next(title)
-                  if key != '54':
+                  if key not in {'42', '54'}:
                       title = re.sub(r'^(.+? )(«[^»]+».*)$', r'\1<span style="display:block">\2</span>', title)
                   return '<h3>' + title + '</h3>' + ('<p>' + html.escape(keep_with_next(description), quote=False) + '</p>' if description else '')
               card, count = re.subn(r'<h3>([^<]+)</h3><p>[^<]*</p>', rewrite_text, card)
@@ -1080,13 +1080,13 @@ jobs:
           js = js.replace(old, 'children:s.slice().sort((a,b)=>Number(Boolean(a.description))-Number(Boolean(b.description))).map(({title:e,description:i,image:s})')
           heading = '(0,t.jsx)("h3",{children:e})'
           assert js.count(heading) == 1
-          js = js.replace(heading, '(0,t.jsx)("h3",{children:((match)=>match?[match[1],(0,t.jsx)("span",{style:{display:"block"},children:match[2]}, "name")]:e)(s.endsWith("/souvenir-54.webp")?null:e.match(/^(.+? )(«[^»]+».*)$/))})')
+          js = js.replace(heading, '(0,t.jsx)("h3",{children:((match)=>match?[match[1],(0,t.jsx)("span",{style:{display:"block"},children:match[2]}, "name")]:e)((s.endsWith("/souvenir-42.webp")||s.endsWith("/souvenir-54.webp"))?null:e.match(/^(.+? )(«[^»]+».*)$/))})')
           glue_js = r'(?<![А-Яа-яЁё0-9_-])(а|и|но|да|или|либо|зато|однако|что|чтобы|как|если|когда|хотя|пока|словно|будто|чем|где|в|во|к|ко|с|со|у|о|об|обо|от|до|за|из|на|по|под|над|без|для|при|про|через|перед|после|между|около|вокруг|вместо|кроме)[ \u00a0]+(?=[«„“А-Яа-яЁё0-9])'
           format_text = '(value=>value.replace(/' + glue_js + '/gi,"$1\\u00a0"))'
           js = js.replace('children:match[2]', 'children:' + format_text + '(match[2])', 1)
-          js = js.replace(']:e)(s.endsWith("/souvenir-54.webp")', ']:' + format_text + '(e))(s.endsWith("/souvenir-54.webp")', 1)
+          js = js.replace(']:e)((s.endsWith("/souvenir-42.webp")||s.endsWith("/souvenir-54.webp"))', ']:' + format_text + '(e))((s.endsWith("/souvenir-42.webp")||s.endsWith("/souvenir-54.webp"))', 1)
           js = js.replace('i?(0,t.jsx)("p",{children:i})', 'i?(0,t.jsx)("p",{children:' + format_text + '(i)})', 1)
-          updated = chunk.with_name('page-shop-typography.js')
+          updated = chunk.with_name('page-shop-puzzle-heading.js')
           updated.write_text(js)
           chunk.write_text(js)
           for pattern in ('*.html', '*.txt'):
