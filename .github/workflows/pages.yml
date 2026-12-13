@@ -1084,6 +1084,27 @@ jobs:
                   if chunk.name.encode() in original:
                       item.write_bytes(original.replace(chunk.name.encode(), revised.name.encode()))
           PY
+      - name: Install the gift assortment photo
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/taiga-gift-assortment.webp" -o site/assets/menu/taiga-gift-assortment.webp
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          old = b'taiga-candy-assortment.webp'
+          new = b'taiga-gift-assortment.webp'
+          chunk = site / '_next/static/chunks/app/menu/page-menu-complete-descriptions.js'
+          revised = chunk.with_name('page-menu-gift-assortment.js')
+          js = chunk.read_bytes()
+          assert old in js
+          revised.write_bytes(js.replace(old, new))
+          chunk.write_bytes(revised.read_bytes())
+          for pattern in ('*.html', '*.txt'):
+              for item in (site / 'menu').rglob(pattern):
+                  original = item.read_bytes()
+                  updated = original.replace(old, new).replace(chunk.name.encode(), revised.name.encode())
+                  if original != updated:
+                      item.write_bytes(updated)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
