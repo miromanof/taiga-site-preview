@@ -1009,7 +1009,8 @@ jobs:
               description = descriptions[key]
               def rewrite_text(part):
                   title = html.escape(names[key], quote=False) if key in names else part[1]
-                  title = re.sub(r'^(.+? )(«[^»]+».*)$', r'\1<span style="display:block">\2</span>', title)
+                  if key != '54':
+                      title = re.sub(r'^(.+? )(«[^»]+».*)$', r'\1<span style="display:block">\2</span>', title)
                   return '<h3>' + title + '</h3>' + ('<p>' + html.escape(description, quote=False) + '</p>' if description else '')
               card, count = re.subn(r'<h3>([^<]+)</h3><p>[^<]*</p>', rewrite_text, card)
               assert count == 1, key
@@ -1067,8 +1068,8 @@ jobs:
           js = js.replace(old, 'children:s.slice().sort((a,b)=>Number(Boolean(a.description))-Number(Boolean(b.description))).map(({title:e,description:i,image:s})')
           heading = '(0,t.jsx)("h3",{children:e})'
           assert js.count(heading) == 1
-          js = js.replace(heading, '(0,t.jsx)("h3",{children:((match)=>match?[match[1],(0,t.jsx)("span",{style:{display:"block"},children:match[2]}, "name")]:e)(e.match(/^(.+? )(«[^»]+».*)$/))})')
-          updated = chunk.with_name('page-shop-quoted-names.js')
+          js = js.replace(heading, '(0,t.jsx)("h3",{children:((match)=>match?[match[1],(0,t.jsx)("span",{style:{display:"block"},children:match[2]}, "name")]:e)(s.endsWith("/souvenir-54.webp")?null:e.match(/^(.+? )(«[^»]+».*)$/))})')
+          updated = chunk.with_name('page-shop-thermos-heading.js')
           updated.write_text(js)
           chunk.write_text(js)
           for pattern in ('*.html', '*.txt'):
