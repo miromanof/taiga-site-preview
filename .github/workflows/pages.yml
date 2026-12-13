@@ -444,7 +444,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           site = Path('site')
-          description = 'Морковь, картофель, яйцо, майонез, рыба, икра тобико.'
+          description = 'Слоеный салат с картофелем, морковью, яйцом и майонезом, с ломтиками омуля и икрой тобико'
           page = site / 'menu/index.html'
           html = page.read_text()
           heading = '<h2 class="dish-title">Мимоза с омулем</h2>'
@@ -660,7 +660,7 @@ jobs:
           page.write_text(html.replace(old, heading + f'<p>{description}</p>'))
           old = 'title:"Юкола из оленины",description:null'
           chunk = next(p for p in (site / '_next/static/chunks/app/menu').glob('page-*-croutons-description.js') if old in p.read_text() and '-plain-e' not in p.stem)
-          updated = chunk.with_stem(chunk.stem + '-yukola-description')
+          updated = chunk.with_stem(chunk.stem + '-salad-description-v2')
           updated.write_text(chunk.read_text().replace(old, f'title:"Юкола из оленины",description:"{description}"'))
           chunk.write_bytes(updated.read_bytes())
           for pattern in ('*.html', '*.txt'):
