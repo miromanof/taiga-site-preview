@@ -1009,7 +1009,8 @@ jobs:
               description = descriptions[key]
               def rewrite_text(part):
                   title = html.escape(names[key], quote=False) if key in names else part[1]
-                  title = re.sub(r'^(.+? )(«[^»]+».*) + '</h3>' + ('<p>' + html.escape(description, quote=False) + '</p>' if description else '')
+                  title = re.sub(r'^(.+? )(«[^»]+».*)$', r'\1<span style="display:block">\2</span>', title)
+                  return '<h3>' + title + '</h3>' + ('<p>' + html.escape(description, quote=False) + '</p>' if description else '')
               card, count = re.subn(r'<h3>([^<]+)</h3><p>[^<]*</p>', rewrite_text, card)
               assert count == 1, key
               if key in names:
