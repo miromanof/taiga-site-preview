@@ -729,7 +729,7 @@ jobs:
           page.write_text(html.replace(old, heading + f'<p>{description}</p>'))
           old = 'title:"Печёная свекла",description:"томленая свекла, сливочный сыр, ягодный соус и кедровый орех"'
           chunk = next(p for p in (site / '_next/static/chunks/app/menu').glob('page-*-tunguska-description.js') if old in p.read_text() and '-plain-e' not in p.stem)
-          updated = chunk.with_stem(chunk.stem + '-beet-description')
+          updated = chunk.with_name('page-menu-beet-description.js')
           updated.write_text(chunk.read_text().replace(old, f'title:"Печёная свекла",description:"{description}"'))
           chunk.write_bytes(updated.read_bytes())
           for pattern in ('*.html', '*.txt'):
