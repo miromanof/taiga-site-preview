@@ -1066,7 +1066,7 @@ jobs:
           seen.clear()
 
           def replace_data(match):
-              title = json.loads(match[2])
+              title = json.loads(re.sub(r'\\x([0-9a-fA-F]{2})', r'\\u00\1', match[2]))
               if title not in descriptions:
                   return match[0]
               seen.add(title)
