@@ -577,6 +577,29 @@ jobs:
                   if chunk.name.encode() in data:
                       p.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
           PY
+      - name: Add the venison flatbread description
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          description = 'Томленая оленина на румяной лепешке со свежими овощами'
+          page = site / 'menu/index.html'
+          html = page.read_text()
+          heading = '<h2 class="dish-title">Утомлённая дичь на лепёшке</h2>'
+          old = heading + '<p>оленина со свежими овощами</p>'
+          assert html.count(old) == 1
+          page.write_text(html.replace(old, heading + f'<p>{description}</p>'))
+          old = 'title:"Утомлённая дичь на лепёшке",description:"оленина со свежими овощами"'
+          chunk = next(p for p in (site / '_next/static/chunks/app/menu').glob('page-*-rabbit-description.js') if old in p.read_text() and '-plain-e' not in p.stem)
+          updated = chunk.with_stem(chunk.stem + '-flatbread-description')
+          updated.write_text(chunk.read_text().replace(old, f'title:"Утомлённая дичь на лепёшке",description:"{description}"'))
+          chunk.write_bytes(updated.read_bytes())
+          for pattern in ('*.html', '*.txt'):
+              for p in site.rglob(pattern):
+                  data = p.read_bytes()
+                  if chunk.name.encode() in data:
+                      p.write_bytes(data.replace(chunk.name.encode(), updated.name.encode()))
+          PY
       - name: Normalize Russian spelling across the site
         run: |
           python3 - <<'PY'
