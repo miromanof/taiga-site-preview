@@ -1233,6 +1233,41 @@ jobs:
                   if original != updated:
                       item.write_bytes(updated)
           PY
+      - name: Give sauces their own menu category
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          site = Path('site')
+          menu = site / 'menu'
+          chunk = site / '_next/static/chunks/app/menu/page-menu-gift-assortment.js'
+          revised = chunk.with_name('page-menu-sauces-category.js')
+          js = chunk.read_text(encoding='utf-8')
+          for old, new in [
+              ('categoryId:"Пельмени",title:"Соусы"', 'categoryId:"Соусы",title:"Соусы"'),
+              ('"Пельмени","Буузы"', '"Пельмени","Соусы","Буузы"'),
+          ]:
+              assert js.count(old) == 1, old
+              js = js.replace(old, new)
+          revised.write_text(js, encoding='utf-8')
+          chunk.write_text(js, encoding='utf-8')
+
+          page = menu / 'index.html'
+          html = page.read_text(encoding='utf-8')
+          button = '<button type="button" aria-pressed="false">Пельмени</button>'
+          label = '<span class="eyebrow">Пельмени</span><h2 class="dish-title">Соусы</h2>'
+          assert html.count(button) == html.count(label) == 1
+          html = html.replace(button, button + button.replace('Пельмени', 'Соусы'))
+          html = html.replace(label, label.replace('Пельмени', 'Соусы'))
+          page.write_text(html, encoding='utf-8')
+
+          for pattern in ('*.html', '*.txt'):
+              for path in menu.rglob(pattern):
+                  original = path.read_bytes()
+                  updated = original.replace(chunk.name.encode(), revised.name.encode())
+                  if original != updated:
+                      path.write_bytes(updated)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
