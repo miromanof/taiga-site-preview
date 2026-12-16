@@ -1042,7 +1042,13 @@ jobs:
           def description_order(match):
               cards = re.findall(r'<article class="souvenir-card">.*?</article>', match[0], re.S)
               assert len(cards) == len(descriptions)
-              return ''.join(sorted(cards, key=lambda card: '<p>' in card))
+              def priority(card):
+                  if '/souvenir-43.webp' in card:
+                      return 0
+                  if '/souvenir-61.webp' in card:
+                      return 1
+                  return 3 if '<p>' in card else 2
+              return ''.join(sorted(cards, key=priority))
 
           result, count = re.subn(r'(?:<article class="souvenir-card">.*?</article>)+', description_order, result, flags=re.S)
           assert count == 1, count
@@ -1077,7 +1083,7 @@ jobs:
           assert count == 1
           old = 'children:s.map(({title:e,description:i,image:s})'
           assert js.count(old) == 1
-          js = js.replace(old, 'children:s.slice().sort((a,b)=>Number(Boolean(a.description))-Number(Boolean(b.description))).map(({title:e,description:i,image:s})')
+          js = js.replace(old, 'children:s.slice().sort(((rank)=>(a,b)=>rank(a)-rank(b))(item=>item.image.endsWith("/souvenir-43.webp")?0:item.image.endsWith("/souvenir-61.webp")?1:item.description?3:2)).map(({title:e,description:i,image:s})')
           heading = '(0,t.jsx)("h3",{children:e})'
           assert js.count(heading) == 1
           js = js.replace(heading, '(0,t.jsx)("h3",{children:((match)=>match?[match[1],(0,t.jsx)("span",{style:{display:"block"},children:match[2]}, "name")]:e)((s.endsWith("/souvenir-24.webp")||s.endsWith("/souvenir-35.webp")||s.endsWith("/souvenir-09.webp")||s.endsWith("/souvenir-42.webp")||s.endsWith("/souvenir-54.webp"))?null:e.match(/^(.+? )(«[^»]+».*)$/))})')
@@ -1086,7 +1092,7 @@ jobs:
           js = js.replace('children:match[2]', 'children:' + format_text + '(match[2])', 1)
           js = js.replace(']:e)((s.endsWith("/souvenir-24.webp")||s.endsWith("/souvenir-35.webp")||s.endsWith("/souvenir-09.webp")||s.endsWith("/souvenir-42.webp")||s.endsWith("/souvenir-54.webp"))', ']:' + format_text + '(e))((s.endsWith("/souvenir-24.webp")||s.endsWith("/souvenir-35.webp")||s.endsWith("/souvenir-09.webp")||s.endsWith("/souvenir-42.webp")||s.endsWith("/souvenir-54.webp"))', 1)
           js = js.replace('i?(0,t.jsx)("p",{children:i})', 'i?(0,t.jsx)("p",{children:' + format_text + '(i)})', 1)
-          updated = chunk.with_name('page-shop-short-headings.js')
+          updated = chunk.with_name('page-shop-drip-first.js')
           updated.write_text(js)
           chunk.write_text(js)
           for pattern in ('*.html', '*.txt'):
