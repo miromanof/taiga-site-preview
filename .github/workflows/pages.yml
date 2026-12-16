@@ -1486,6 +1486,63 @@ jobs:
                       if css.name.encode() in original:
                           page.write_bytes(original.replace(css.name.encode(), revised.name.encode()))
           PY
+      - name: Keep preview pages and navigation on the same release
+        run: |
+          node - <<'NODE'
+          // The preview is a static export. Keep the HTML, Next navigation data and
+          // carousel links on the same deployment, including desktop and mobile links.
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const revision = process.env.GITHUB_RUN_ID;
+          if (!/^[1-9]\d*$/.test(revision)) throw Error('Missing Pages build ID');
+
+          function watchRelease(current) {
+            let busy = false, edited = false;
+            document.addEventListener('input', () => { edited = true; }, { once: true });
+            async function check() {
+              if (busy || document.hidden || edited) return;
+              busy = true;
+              try {
+                const response = await fetch('/taiga-site-preview/version.txt?t=' + Date.now(), { cache: 'no-store' });
+                if (!response.ok) return;
+                const latest = (await response.text()).trim();
+                const url = new URL(location.href);
+                if (!/^\d+$/.test(latest) || Number(latest) <= Number(current) ||
+                    url.searchParams.get('v') === latest || edited || document.hidden) return;
+                url.searchParams.set('v', latest);
+                location.replace(url.href);
+              } catch {
+                // Keep the current page usable when offline.
+              } finally {
+                busy = false;
+              }
+            }
+            window.addEventListener('pageshow', check);
+            document.addEventListener('visibilitychange', check);
+          }
+
+          const guard = '<script>(' + watchRelease.toString() + ')("' + revision + '")</script>';
+          const links = /(\bhref(?:=|\\?":|:)\\?"\/(?:taiga-site-preview\/)?)(?:(menu|about|booking|tourists|guides|contacts|work)\/?)?(?=#|\\?")/g;
+          const bundles = /static\/(?:css\/[\w.-]+\.css|chunks\/app\/[\w./-]+\.js)(?=\\?")/g;
+          for (const entry of fs.readdirSync('site', { recursive: true })) {
+            const name = entry.split(path.sep).join('/');
+            const page = /\.(html|txt)$/.test(name);
+            if (!page && !/^_next\/static\/chunks\/app\/.*\.js$/.test(name)) continue;
+            const file = path.join('site', name);
+            const old = fs.readFileSync(file, 'utf8');
+            let data = old.replace(links, (_, prefix, section) =>
+              prefix + (section ? section + '/' : '') + '?v=' + revision);
+            if (page) data = data.replace(bundles, '$&?v=' + revision);
+            if (name.endsWith('.html')) data = data.replace('</head>', guard + '</head>');
+            if (data !== old) fs.writeFileSync(file, data);
+          }
+          fs.writeFileSync('site/version.txt', revision + '\n');
+          for (const route of ['', 'menu/', 'about/', 'tourists/']) {
+            const html = fs.readFileSync('site/' + route + 'index.html', 'utf8');
+            if (!html.includes(guard) || !html.includes('href="/taiga-site-preview/menu/?v=' + revision + '"'))
+              throw Error('Unversioned page: /' + route);
+          }
+          NODE
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
