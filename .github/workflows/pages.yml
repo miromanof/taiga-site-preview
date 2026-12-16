@@ -1354,8 +1354,8 @@ jobs:
                   html_rows = []
                   for item in items:
                       name, meta = item.rsplit(', ', 1)
-                      weight, price = meta.split(' / ', 1)
-                      amount = ' / ' + price.replace(' ₽', '\u00a0₽')
+                      weight, item_price = meta.split(' / ', 1)
+                      amount = ' / ' + item_price.replace(' ₽', '\u00a0₽')
                       serving = element('span', weight, className='tourist-item-weight')
                       detail = element('span', [serving, amount], className='tourist-item-meta')
                       menu_rows.append(element('li', [name + ' ', detail], item))
