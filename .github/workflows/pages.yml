@@ -1416,6 +1416,28 @@ jobs:
           def normalize(title):
               return ' '.join(title.replace('ё', 'е').replace('Ё', 'Е').split())
 
+          # Empty descriptions in the Word menu must clear previous copy.
+          # The approved Buhler description stays outside this import.
+          descriptions.update(dict.fromkeys([
+              "Сагудай из байкальской рыбы",
+              "Грузди со сметаной",
+              "Чесночные гренки",
+              "Юкола из оленины",
+              "Мимоза с омулем",
+              "Юлий Кузьмич с птицей",
+              "Юлий Кузьмич с лососем",
+              "Юлий Кузьмич с юколой из оленины",
+              "Картофель фри",
+              "Тушеная капуста",
+              "Бууза с острой капустой",
+              "Пирожок с копченым омулем",
+              "Пирожок с груздями",
+              "Пирожок с олениной и грибами",
+              "Пирожок с черемшой и яйцом",
+              "Пирожок с брусникой и яблоком",
+              "Пирожок с черемухой",
+              "Мини-буханки пшеничные или ржаные",
+          ]))
           descriptions = {normalize(title): value for title, value in descriptions.items()}
           seen = set()
           def rewrite_card(match):
@@ -1423,6 +1445,8 @@ jobs:
               if title not in descriptions:
                   return match[0]
               seen.add(title)
+              if descriptions[title] is None:
+                  return match[1]
               return match[1] + '<p>' + html.escape(descriptions[title], quote=False) + '</p>'
 
           page = menu / 'index.html'
@@ -1442,6 +1466,9 @@ jobs:
 
           js = re.sub(r'title:("(?:\\.|[^"\\])*"),description:(?:"(?:\\.|[^"\\])*"|null)(?=,image:)', rewrite_product, chunk.read_text(encoding='utf-8'))
           assert seen == descriptions.keys(), descriptions.keys() - seen
+          paragraph = '(0,r.jsx)("p",{children:e.description||"Описание пока не предоставлено."})'
+          assert js.count(paragraph) == 1, 'Unexpected menu description renderer'
+          js = js.replace(paragraph, 'e.description&&(0,r.jsx)("p",{children:e.description})')
           revised.write_text(js, encoding='utf-8')
           chunk.write_text(js, encoding='utf-8')
           for pattern in ('*.html', '*.txt'):
