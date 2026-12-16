@@ -1362,7 +1362,11 @@ jobs:
               if start_marker not in data:
                   return data
               start = data.index(start_marker)
-              end = data.index(end_marker, start)
+              if escaped:
+                  end = data.index(end_marker, start)
+              else:
+                  _, length = json.JSONDecoder().raw_decode(data[start:])
+                  end = start + length
               return data[:start] + encode(grid) + data[end:]
 
           source = page.read_text(encoding='utf-8')
