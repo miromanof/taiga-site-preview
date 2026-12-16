@@ -1323,6 +1323,61 @@ jobs:
               if revised != data:
                   path.write_text(revised, encoding='utf-8')
           PY
+      - name: Synchronize tourist meal cards with the commercial offer
+        run: |
+          python3 - <<'PY'
+          import html
+          import json
+          from pathlib import Path
+
+          folder = Path('site/tourists')
+          page = folder / 'index.html'
+          offers = [{"title":"Туристический обед","price":945,"groups":[{"title":"Салаты на выбор","items":["Теплый салат с копченостями и горчичной заправкой, 220 г / 345 ₽","Печеная подкопченная свекла с таежными ягодами и орехом, 150 г / 245 ₽","Оливье с омулем, 200 г / 275 ₽"]},{"title":"Супы на выбор","items":["Гороховый с копченым ребром, 250 г / 245 ₽","Северная уха с омулем и чабрецом, 250 г / 245 ₽","Костровая уха с омулем и чабрецом, 250 г / 235 ₽","Щи с копченой уткой, 250 г / 195 ₽"]},{"title":"Горячее на выбор","items":["Колбаска-гриль из оленины с капустой, 320 г / 375 ₽","Щучьи котлеты с мятым картофелем, 230 г / 385 ₽","Ребра кабана под луковым конфитюром и картофелем фри, 320 г / 635 ₽"]},{"title":"Хлеб","items":["Мини-буханка ржаная / пшеничная, 50 г / 35 ₽"]},{"title":"Напитки на выбор","items":["Морс: брусника / облепиха, 200 мл / 95 ₽","Чай зеленый или черный с саган-дайля / чабрецом, 500 мл / 125 ₽"]}]},{"title":"Туристический ужин","price":985,"groups":[{"title":"Закуски на выбор","items":["Сагудай из байкальской рыбы, 150 г / 445 ₽","Паштет из оленины с вареньем и луковым конфитюром, 150 г / 335 ₽","Муксун можжевелового посола, 150 г / 345 ₽","Брускетта с хумусом из свеклы и стружкой из оленины, 100 г / 185 ₽","Брускетта с хумусом из свеклы и омулем, 100 г / 185 ₽"]},{"title":"Салаты на выбор","items":["Салат с птицей, тыквой, черникой и кедровым орехом, 150 г / 345 ₽","Салат «Тунгуска» с папоротником и олениной, 160 г / 345 ₽","Винегрет с груздями, 210 г / 275 ₽"]},{"title":"Горячее на выбор","items":["Ребра из оленины с дымком, 450 г / 635 ₽","Стейк из муксуна с картофелем и кедровым орехом, 220 г / 485 ₽","Щучьи котлеты с мятым картофелем, 230 г / 385 ₽","Буузы-сет из 3 бууз (Свинина-говядина, оленина, по-сибирски), 220 г / 335 ₽"]}]}]
+          element = lambda tag, children, key=None, **props: ['$', tag, key, {**props, 'children': children}]
+          cards = []
+          markup = []
+          for offer in offers:
+              title = offer['title']
+              price = f"от {offer['price']}\u00a0₽"
+              sections = []
+              rendered = []
+              for group in offer['groups']:
+                  heading = group['title']
+                  items = group['items']
+                  sections.append(element('section', [element('h3', heading), element('ul', [element('li', item, item) for item in items])], heading))
+                  rows = ''.join(f'<li>{html.escape(item)}</li>' for item in items)
+                  rendered.append(f'<section><h3>{html.escape(heading)}</h3><ul>{rows}</ul></section>')
+              cards.append(element('article', [element('h2', title), element('p', price, className='dish-price'), sections], title, className='plain-card tourist-offer'))
+              markup.append(f'<article class="plain-card tourist-offer"><h2>{html.escape(title)}</h2><p class="dish-price">{price}</p>{"".join(rendered)}</article>')
+          grid = element('div', cards, className='two-col')
+          next_heading = element('h2', 'Связаться с кафе', className='tourist-contact-heading')
+          dumps = lambda obj: json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
+
+          def replace_flight(data, escaped):
+              def encode(node):
+                  serialized = dumps(node)
+                  return dumps(serialized)[1:-1] if escaped else serialized
+              start_marker = encode(grid).split(encode(cards[0]), 1)[0]
+              end_marker = ',' + encode(next_heading)
+              if start_marker not in data:
+                  return data
+              start = data.index(start_marker)
+              end = data.index(end_marker, start)
+              return data[:start] + encode(grid) + data[end:]
+
+          source = page.read_text(encoding='utf-8')
+          start = source.index('<div class="two-col"><article class="plain-card tourist-offer">')
+          end = source.index('<h2 class="tourist-contact-heading">', start)
+          source = source[:start] + '<div class="two-col">' + ''.join(markup) + '</div>' + source[end:]
+          updated = replace_flight(source, True)
+          assert updated != source
+          page.write_text(updated, encoding='utf-8')
+          for path in folder.rglob('*.txt'):
+              data = path.read_text(encoding='utf-8')
+              revised = replace_flight(data, False)
+              if revised != data:
+                  path.write_text(revised, encoding='utf-8')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
