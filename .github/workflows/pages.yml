@@ -1571,6 +1571,16 @@ jobs:
               throw Error('Unversioned page: /' + route);
           }
           NODE
+      - name: Check out the standalone fishing game
+        uses: actions/checkout@v4
+        with:
+          path: game-source
+          sparse-checkout: fishing
+          persist-credentials: false
+      - name: Serve the game at /fishing/
+        run: |
+          test -s game-source/fishing/index.html
+          install -Dm644 game-source/fishing/index.html site/fishing/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
