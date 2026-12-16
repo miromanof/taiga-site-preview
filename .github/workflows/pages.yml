@@ -1526,7 +1526,8 @@ jobs:
           const bundles = /static\/(?:css\/[\w.-]+\.css|chunks\/app\/[\w./-]+\.js)(?=\\?")/g;
           for (const entry of fs.readdirSync('site', { recursive: true })) {
             const name = entry.split(path.sep).join('/');
-            const page = /\.(html|txt)$/.test(name);
+            // Limit changes to public routes and their Next data, excluding bundled design files.
+            const page = /^(?:(?:menu|about|booking|tourists|guides|contacts|work|legal(?:\/[\w-]+)?)\/)?(?:index\.html|index\.txt|__next[\w./-]+\.txt)$/.test(name);
             if (!page && !/^_next\/static\/chunks\/app\/.*\.js$/.test(name)) continue;
             const file = path.join('site', name);
             const old = fs.readFileSync(file, 'utf8');
