@@ -1440,6 +1440,25 @@ jobs:
                   if original != updated:
                       path.write_bytes(updated)
           PY
+      - name: Publish the boar ribs photo with lingonberries
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/boar-ribs-lingonberries.webp" -o site/assets/menu/boar-ribs-lingonberries.webp
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('site')
+          chunk = site / '_next/static/chunks/app/menu/page-menu-word-descriptions.js'
+          revised = chunk.with_name('page-menu-boar-berries.js')
+          old, new = b'/boar-ribs.webp', b'/boar-ribs-lingonberries.webp'
+          js = chunk.read_bytes()
+          assert old in js
+          revised.write_bytes(js.replace(old, new))
+          for pattern in ('*.html', '*.txt'):
+              for path in (site / 'menu').rglob(pattern):
+                  original = path.read_bytes()
+                  updated = original.replace(old, new).replace(chunk.name.encode(), revised.name.encode())
+                  if original != updated:
+                      path.write_bytes(updated)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
