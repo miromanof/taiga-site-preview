@@ -1556,6 +1556,34 @@ jobs:
           fs.writeFileSync(chunk, js);
           fs.writeFileSync(page, html);
           NODE
+      - name: Show the Baikal fish price per 100 g of fish
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const serving = '100 г (рыбы)';
+          function replaceOnce(file, from, to) {
+            const source = fs.readFileSync(file, 'utf8');
+            assert.equal(source.split(from).length, 2, file);
+            fs.writeFileSync(file, source.replace(from, to));
+          }
+          replaceOnce('site/menu/index.html',
+            '<div class="dish-price-row dish-price-row-options"><span class="dish-price">445 ₽ за 100 г</span></div>',
+            '<div class="dish-price-row"><span class="dish-serving">' + serving + '</span><span class="dish-price-separator" aria-hidden="true">/</span><span class="dish-price">445 ₽</span></div>');
+          replaceOnce('site/_next/static/chunks/app/menu/page-menu-boar-berries.js',
+            '/baikal-fish.webp",priceRub:445,priceText:"445 ₽ за 100 г",weight:null',
+            '/baikal-fish.webp",priceRub:445,priceText:"445 руб.",weight:"' + serving + '"');
+          const folder = 'site/_next/static/css/';
+          const css = fs.readdirSync(folder).find(name => name.endsWith('-text-sizing.css'));
+          assert(css, 'Menu stylesheet missing');
+          fs.appendFileSync(folder + css, `
+          @container (max-width: 185px) {
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price-row { flex-wrap: nowrap; gap: 4px; }
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-serving { white-space: normal; text-align: right; font-size: clamp(11px, 8cqi, 13px); }
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price { font-size: min(36px, 20cqi); }
+          }
+          `);
+          NODE
       - name: Keep preview pages and navigation on the same release
         run: |
           node - <<'NODE'
