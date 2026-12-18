@@ -924,7 +924,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           site = Path('site')
-          description = 'Наваристый бурятский суп с олениной, крупными кусочками моркови и свежим укропом'
+          description = 'Наваристый бурятский суп с олениной'
           page = site / 'menu/index.html'
           html = page.read_text()
           heading = '<h2 class="dish-title">Бухлёр</h2>'
