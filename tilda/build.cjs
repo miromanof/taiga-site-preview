@@ -1,0 +1,21 @@
+// Called after the existing Pages export has been prepared and versioned.
+const fs = require('node:fs');
+const path = require('node:path');
+const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
+const release = fs.readFileSync('site/version.txt', 'utf8').trim();
+if (!/^\d+$/.test(release)) throw Error('Invalid release');
+const loader = read('site.js').replace('__RELEASE__', release);
+const work = read('work.js');
+const bridge = read('bridge.js');
+if (/<\/script/i.test(bridge)) throw Error('Invalid inline script');
+fs.mkdirSync('site/tilda', {recursive: true});
+fs.writeFileSync('site/tilda/site.js', '(() => {\n' + work + '\n' + loader + '\n})();\n');
+const pages = ['', 'menu', 'booking', 'about', 'tourists', 'guides', 'contacts',
+  'legal/privacy', 'legal/consent', 'legal/cookies', 'legal/details', 'legal/gift-certificates'];
+for (const page of pages) {
+  const file = path.join('site', page, 'index.html');
+  const html = fs.readFileSync(file, 'utf8');
+  if (!html.includes('</head>')) throw Error('Missing header in ' + file);
+  fs.writeFileSync(file, html.replace('</head>', () => '<script>' + bridge + '</script></head>'));
+}
+

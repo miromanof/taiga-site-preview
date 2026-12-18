@@ -1661,12 +1661,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: game-source
-          sparse-checkout: fishing
+          sparse-checkout: |
+            fishing
+            tilda
           persist-credentials: false
       - name: Serve the game at /fishing/
         run: |
           test -s game-source/fishing/index.html
           install -Dm644 game-source/fishing/index.html site/fishing/index.html
+      - name: Build the Tilda loader and connect embedded navigation
+        run: |
+          node --test game-source/tilda/bridge.test.cjs
+          node game-source/tilda/build.cjs
+          node --check site/tilda/site.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
