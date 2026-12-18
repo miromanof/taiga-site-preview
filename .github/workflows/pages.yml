@@ -1553,9 +1553,9 @@ jobs:
                  .replaceAll(oldPhoto, photo)
                  .replace(filter, () => 'd=(' + filterDishes.toString() + ')(a,e,t);');
           // Keep the previous names searchable after adding the Caesar label.
-          for (const kind of ['птицей', 'лососем']) {
+          for (const kind of ['птицей', 'лососем', 'юколой из оленины']) {
             const previous = 'Юлий Кузьмич с ' + kind;
-            const updated = 'Юлий Кузьмич (он же Цезарь) с ' + kind;
+            const updated = 'Юлий Кузьмич (он же Цезарь) с ' + kind.replace('из ', 'из ');
             const aliases = [previous, 'Цезарь с ' + kind];
             const key = 'title:' + JSON.stringify(previous);
             assert.equal(html.split(previous).length, 3); // photo alt and heading
