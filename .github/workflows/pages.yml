@@ -1516,7 +1516,7 @@ jobs:
                       if css.name.encode() in original:
                           page.write_bytes(original.replace(css.name.encode(), revised.name.encode()))
           PY
-      - name: Feature the shared 4x2 set first in the buuzy filter
+      - name: Update Caesar salad titles and feature the shared 4x2 set in the buuzy filter
         run: |
           curl -fsSL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/buuzy-set-4x2.webp" -o site/assets/menu/buuzy-set-4x2.webp
           node - <<'NODE'
@@ -1532,7 +1532,7 @@ jobs:
           const oldTitle = 'Сет бууз 4×2';
           assert.equal(original.split(oldPhoto).length, 2);
           assert.equal(original.split(oldTitle).length, 3); // photo alt and heading
-          const html = original.replaceAll(oldTitle, title).replaceAll(oldPhoto, photo);
+          let html = original.replaceAll(oldTitle, title).replaceAll(oldPhoto, photo);
 
           function filterDishes(items, category, query) {
             const clean = s => s.trim().replace(/\s+/g,' ').toLocaleLowerCase('ru').replace(/(\d)\s*[xх×*]\s*(?=\d)/g,'$1x');
@@ -1552,6 +1552,17 @@ jobs:
           js = js.replace(target, () => JSON.stringify(fields).slice(1,-1))
                  .replaceAll(oldPhoto, photo)
                  .replace(filter, () => 'd=(' + filterDishes.toString() + ')(a,e,t);');
+          // Keep the previous names searchable after adding the Caesar label.
+          for (const kind of ['птицей', 'лососем']) {
+            const previous = 'Юлий Кузьмич с ' + kind;
+            const updated = 'Юлий Кузьмич (он же Цезарь) с ' + kind;
+            const aliases = [previous, 'Цезарь с ' + kind];
+            const key = 'title:' + JSON.stringify(previous);
+            assert.equal(html.split(previous).length, 3); // photo alt and heading
+            assert.equal(js.split(key).length, 2);
+            html = html.replaceAll(previous, updated);
+            js = js.replace(key, 'title:' + JSON.stringify(updated) + ',searchAliases:' + JSON.stringify(aliases));
+          }
           new (require('node:vm').Script)(js);
           fs.writeFileSync(chunk, js);
           fs.writeFileSync(page, html);
