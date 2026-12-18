@@ -1513,6 +1513,46 @@ jobs:
                       if css.name.encode() in original:
                           page.write_bytes(original.replace(css.name.encode(), revised.name.encode()))
           PY
+      - name: Feature the shared 4x2 set first in the buuzy filter
+        run: |
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/miromanof/taiga-site-preview/${GITHUB_SHA}/menu-photos/buuzy-set-4x2.webp" -o site/assets/menu/buuzy-set-4x2.webp
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const menu = 'site/menu/';
+          const chunk = 'site/_next/static/chunks/app/menu/page-menu-boar-berries.js';
+          const page = menu + 'index.html';
+          const original = fs.readFileSync(page, 'utf8');
+          const title = 'Бузы сет 4x2';
+          const photo = '/menu/buuzy-set-4x2.webp';
+          const oldPhoto = '/menu/current-menu-49.webp';
+          const oldTitle = 'Сет бууз 4×2';
+          assert.equal(original.split(oldPhoto).length, 2);
+          assert.equal(original.split(oldTitle).length, 3); // photo alt and heading
+          const html = original.replaceAll(oldTitle, title).replaceAll(oldPhoto, photo);
+
+          function filterDishes(items, category, query) {
+            const clean = s => s.trim().replace(/\s+/g,' ').toLocaleLowerCase('ru').replace(/(\d)\s*[xх×*]\s*(?=\d)/g,'$1x');
+            const term = clean(query);
+            // Keep the set's original place in the full menu, ahead of the individual buuzy.
+            return items.filter(item => {
+              if (category && category !== item.categoryId && !item.alsoIn?.includes(category)) return false;
+              return !term || clean([item.title, item.categoryId, ...(item.alsoIn || []), ...(item.searchAliases || [])].join(' ')).includes(term);
+            }).map(item => category && item.categoryId !== category ? {...item, categoryId:category} : item);
+          }
+
+          let js = fs.readFileSync(chunk, 'utf8');
+          const target = /id:"current-menu-49",categoryId:"На компанию",title:"Сет бууз 4(?:\\xd7|×)2"/;
+          const filter = /d=a\.filter\(i=>\(!e\|\|i\.categoryId===e\)[^;]+;/;
+          assert(target.test(js) && filter.test(js) && js.includes(oldPhoto));
+          const fields = {id:'current-menu-49',categoryId:'На компанию',alsoIn:['Буузы'],title,searchAliases:[oldTitle,'Буузы сет 4x2']};
+          js = js.replace(target, () => JSON.stringify(fields).slice(1,-1))
+                 .replaceAll(oldPhoto, photo)
+                 .replace(filter, () => 'd=(' + filterDishes.toString() + ')(a,e,t);');
+          new (require('node:vm').Script)(js);
+          fs.writeFileSync(chunk, js);
+          fs.writeFileSync(page, html);
+          NODE
       - name: Keep preview pages and navigation on the same release
         run: |
           node - <<'NODE'
