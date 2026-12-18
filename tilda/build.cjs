@@ -16,6 +16,7 @@ for (const page of pages) {
   const file = path.join('site', page, 'index.html');
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('</head>')) throw Error('Missing header in ' + file);
-  fs.writeFileSync(file, html.replace('</head>', () => '<script>' + bridge + '</script></head>'));
+  const scripts = page ? bridge : bridge + '\n' + read('carousel.js');
+  fs.writeFileSync(file, html.replace('</head>', () => '<script>' + scripts + '</script></head>'));
 }
 

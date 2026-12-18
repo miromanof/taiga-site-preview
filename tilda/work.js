@@ -48,11 +48,14 @@ body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui
 .tw-page #taiga .tw-intro p{max-width:650px;margin:0;color:#fff;font:400 16px/1.6 var(--tw-font)}
 .tw-page .tw-form-block .t-col{box-sizing:border-box;float:none;width:100%;max-width:640px;margin:0;padding:0}
 .tw-page .tw-form-block .t-form{box-sizing:border-box;width:100%;max-width:640px;margin:0;padding:clamp(20px,4vw,40px);border:1px solid #ffffff30;border-radius:16px}
-.tw-page .tw-form-block :is(.t-title,.t-descr,.t-input-title,.t-input-subtitle,.t-checkbox__labeltext,.t-form__bottom-text,.t-form__bottomtext){font-family:var(--tw-font)!important;color:#fff!important}
+.tw-page .tw-form-block :is(.t-title,.t-descr,.t-input-title,.t-input-subtitle,.t-checkbox__labeltext,.t-checkbox__control,.t-input-phonemask__select-code,.t-form__bottom-text,.t-form__bottomtext){font-family:var(--tw-font)!important;color:#fff!important}
 .tw-page .tw-form-block :is(.t-input-title,.t-input-subtitle,.t-checkbox__labeltext,.t-form__bottom-text,.t-form__bottomtext){font-size:14px!important;line-height:1.55!important}
 .tw-page .tw-form-block a{color:var(--tw-gold)!important;text-decoration:underline!important}
 .tw-page .tw-form-block .t-form .t-input{font-family:var(--tw-font);color:#fff!important;background:#12241b!important;border:1px solid #ffffff40!important;border-radius:8px!important;font-size:16px!important;color-scheme:dark}
 .tw-page .tw-form-block .t-input::placeholder{color:#d4ded7!important;opacity:.8}
+.tw-page .tw-form-block .t-form .t-input-phonemask__wrap .t-input-phonemask{background:transparent!important;border:0!important}
+.tw-page .tw-form-block .t-submit .t-btnflex__text{color:inherit!important;font:inherit!important}
+.tw-page .tw-form-block .t-form .t-submit:not(:hover) .t-btnflex__bg{background:transparent!important}
 .tw-page .tw-form-block .t-checkbox__indicator{border-color:var(--tw-gold)!important}
 .tw-page .tw-form-block .t-checkbox__indicator::after{border-color:var(--tw-gold)!important}
 .tw-page .tw-form-block .t-form .t-submit{min-height:44px;background:transparent!important;border:2px solid #edcc94a6!important;border-radius:999px!important;color:var(--tw-gold)!important;text-transform:uppercase;font:600 13px/1.3 TwCondensed,sans-serif!important;letter-spacing:.1em}
@@ -136,7 +139,7 @@ body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui
 
   // Tilda owns all form fields, validation, notifications and submission.
   function placeFooter() {
-    const form = Array.from(records.querySelectorAll('form.t-form')).find(node =>
+    const form = Array.from(records.querySelectorAll('.t-form')).find(node =>
       (top.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) &&
       !top.contains(node) && !node.closest('.t-popup')
     );
