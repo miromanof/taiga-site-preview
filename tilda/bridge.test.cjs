@@ -85,6 +85,17 @@ test('empty referrer uses load handshake, wrong senders and unsafe destinations 
   assert(env.click(work).defaultPrevented);
   assert.equal(env.messages.at(-1).origin, tilda);
 });
+test('a cached release that refreshes in the frame still reaches the native work form', () => {
+  const work = anchor('/taiga-site-preview/work/?v=2');
+  const env = fixture({referrer:prefix+'menu/?embed=taiga&v=1',query:'?embed=taiga&v=2',links:[work]});
+  env.load();
+  env.handshake({work:'/untrusted'},new URL(prefix).origin);
+  assert.equal(env.messages.length,0);
+  env.handshake({work:'/new-work'});
+  assert(env.click(work).defaultPrevented);
+  assert.equal(work.href,parentOrigin+'/new-work');
+  assert.equal(env.messages.pop().route,'work');
+});
 test('new tabs and middle clicks keep native gestures, Enter routes normally', () => {
   const work = anchor('/taiga-site-preview/work');
   const env = fixture({links:[work]});

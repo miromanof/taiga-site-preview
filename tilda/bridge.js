@@ -18,7 +18,11 @@
   let origin = '';
   if (document.referrer) {
     try { origin = new URL(document.referrer).origin; } catch { return; }
-    if (!allowed.has(origin)) return;
+    // The site's release check uses location.replace when an older loader is
+    // cached. Its referrer is then the previous document inside this frame.
+    // Rediscover the parent via the same verified handshake as a blank referrer.
+    if (origin === location.origin) origin = '';
+    else if (!allowed.has(origin)) return;
   }
 
   // Use native links for middle-click, keyboard modifiers, long-press and copy link.
