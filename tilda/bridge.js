@@ -64,6 +64,15 @@
     document.querySelectorAll('a[href]').forEach(prepare);
   }
   let painted = false;
+  // Keep the reservation link from widening the home and legal page grids.
+  if (document.head) {
+    const sheet = document.createElement('style');
+    sheet.textContent = `@media(min-width:1001px){
+      body .header.header-balanced nav.desktop-nav.header-nav-left{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)!important;gap:16px}
+      body .header.header-balanced .header-nav-left a.header-book{width:100%!important;min-width:0!important;padding-inline:0!important}
+    }`;
+    document.head.appendChild(sheet);
+  }
   function showContent() {
     if (painted && origin) host.postMessage({type:'taiga:paint'}, origin);
   }

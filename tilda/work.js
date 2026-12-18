@@ -37,14 +37,15 @@ body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui
 .tw-page :is(#taiga,.tw-footer,.tw-form-block) :focus-visible{outline:2px solid var(--tw-gold);outline-offset:3px}
 .tw-page .tw-header{position:fixed;inset:0 4.5% auto;height:96px;z-index:500;isolation:isolate;display:grid;grid-template-columns:minmax(0,440px) 125px minmax(0,440px);gap:clamp(20px,3vw,44px);justify-content:center;align-items:center;font:400 13.333px/1.5 TwCondensed,sans-serif;text-transform:uppercase;letter-spacing:.1em}
 .tw-header::before{content:"";position:absolute;inset:0 -5vw -125px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#07110ee6,#07110ec2 22%,#07110e85 43%,#07110e40 65%,#07110e15 83%,#07110e00)}
-.tw-header>nav{display:flex;align-items:center;justify-content:space-around;gap:12px}
+.tw-header>nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);align-items:center;gap:16px;text-align:center}
+.tw-header>nav:last-of-type{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tw-page .tw-logo{display:block;width:125px;margin:auto}
 .tw-page .tw-logo img{display:block;width:100%;height:auto;filter:brightness(0) invert(1)}
 .tw-header .tw-logo{grid-column:2;grid-row:1}
 .tw-page .tw-menu,.tw-page .tw-actions{display:none}
 .tw-page .tw-intro,.tw-page .tw-footer-inner,.tw-page .tw-form-block .t-container{box-sizing:border-box;width:100%;max-width:1376px;margin:0 auto;padding-inline:var(--tw-pad)}
 .tw-page .tw-intro{padding-block:184px 28px}
-.tw-page #taiga .tw-intro h1{margin:0 0 24px;color:var(--tw-gold);font:100 clamp(40px,5vw,64px)/1.08 TwHibiny,sans-serif}
+.tw-page #taiga .tw-intro h1{margin:0 0 24px;color:var(--tw-gold);font:100 clamp(40px,5vw,64px)/1.1 TwHibiny,Georgia,serif;letter-spacing:-.04em;font-synthesis:none}
 .tw-page #taiga .tw-intro p{max-width:650px;margin:0;color:#fff;font:400 16px/1.6 var(--tw-font)}
 .tw-page .tw-form-block .t-col{box-sizing:border-box;float:none;width:100%;max-width:640px;margin:0;padding:0}
 .tw-page .tw-form-block .t-form{box-sizing:border-box;width:100%;max-width:640px;margin:0;padding:clamp(20px,4vw,40px);border:1px solid #ffffff30;border-radius:16px}
@@ -63,6 +64,9 @@ body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui
 .tw-page .tw-form-block .t-checkbox__indicator::after{border-color:var(--tw-gold)!important}
 .tw-page #allrecords .tw-form-block .t-form .t-submit{min-height:44px;box-sizing:border-box;background:transparent!important;border:2px solid #edcc94a6!important;border-radius:999px!important;color:var(--tw-gold)!important;text-transform:uppercase;font:500 12px/1.3 TwCondensed,sans-serif!important;letter-spacing:.14em}
 .tw-page #allrecords .tw-form-block .t-form .t-submit:hover{background:#edcc941a!important}
+.tw-page #allrecords .tw-form-block .t-form .t-submit{padding:10px 22px;height:auto;min-width:0;max-width:100%}
+.tw-page #allrecords .tw-form-block .t-form__successbox{background:#234e37;color:white}
+.tw-page #allrecords .tw-form-block .t-form__errorbox-wrapper{background:#7c2d2b;color:white}
 .tw-page .tw-form-block .t-form :is(.js-error-control-box .t-input,.t-input[aria-invalid=true]){border-color:#ffb8b8!important}
 .tw-page .tw-form-block .t-input-error{color:#ffb8b8!important}
 .tw-page .tw-footer-inner{display:flex;align-items:flex-start;flex-wrap:wrap;gap:36px;padding-block:72px 56px;font-size:11px}
@@ -97,6 +101,7 @@ body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui
   .tw-page .tw-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;padding:10px 16px max(10px,env(safe-area-inset-bottom));position:fixed;inset:auto 0 0;z-index:490;background:var(--tw-bg);border-top:1px solid #ffffff30;color:var(--tw-gold);font-size:14px}
   .tw-page .tw-actions a{display:grid;place-items:center;min-height:44px;border:2px solid #edcc94a6;border-radius:999px}
   .tw-page .tw-form-block :is(input,textarea){scroll-margin-block:96px}
+  .tw-page:has(input:focus,textarea:focus,select:focus) .tw-actions{display:none}
 }`;
   document.head.appendChild(style);
   document.body.classList.add('tw-page');
