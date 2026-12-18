@@ -20,13 +20,13 @@ function renderTaigaWork() {
   const nav = items => items.map(([route, text]) =>
     `<a href="/new-${route}"${route === 'work' ? ' aria-current="page"' : ''}>${text}</a>`
   ).join('');
-  const logo = hash => `<a class="tw-logo" href="/new${hash}" aria-label="Тайга, главная"><img width="125" height="55" src="${assets}brand/logo-green.svg" alt="Тайга. Дико вкусно"></a>`;
+  const logo = hash => `<a class="tw-logo" href="/${hash}" aria-label="Тайга, главная"><img width="125" height="55" src="${assets}brand/logo-green.svg" alt="Тайга. Дико вкусно"></a>`;
 
   const style = document.createElement('style');
   style.textContent = `
-@font-face{font-family:TwHibiny;src:url("${assets}fonts/hibiny-thin.ttf") format("truetype");font-weight:100;font-display:swap}
-@font-face{font-family:TwCondensed;src:url("${assets}fonts/RobotoCondensed.ttf") format("truetype");font-weight:100 900;font-display:swap}
-body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui,-apple-system,"Segoe UI",sans-serif;position:relative;isolation:isolate;min-height:100vh;margin:0;background:var(--tw-bg)!important}
+@font-face{font-family:TwHibiny;src:url("${assets}fonts/hibiny-thin.ttf") format("truetype");font-weight:100;font-display:block}
+@font-face{font-family:TwCondensed;src:url("${assets}fonts/RobotoCondensed.ttf") format("truetype");font-weight:100 900;font-display:block}
+body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;position:relative;isolation:isolate;min-height:100vh;margin:0;background:var(--tw-bg)!important}
 .tw-page::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:#050e08;-webkit-mask:url("${assets}atmosphere/kp-original-1.webp") center bottom/min(100%,1400px) auto no-repeat;mask:url("${assets}atmosphere/kp-original-1.webp") center bottom/min(100%,1400px) auto no-repeat}
 .tw-page #allrecords{background-color:transparent!important}
 .tw-page :is(.tw-top,.tw-form-block){background:transparent!important;padding:0!important}
@@ -35,7 +35,7 @@ body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui
 .tw-page :is(#taiga,.tw-footer) a{color:inherit!important;text-decoration:none!important}
 .tw-page :is(#taiga,.tw-footer) a:hover{color:var(--tw-gold)!important}
 .tw-page :is(#taiga,.tw-footer,.tw-form-block) :focus-visible{outline:2px solid var(--tw-gold);outline-offset:3px}
-.tw-page .tw-header{position:fixed;inset:0 4.5% auto;height:96px;z-index:500;isolation:isolate;display:grid;grid-template-columns:minmax(0,440px) 125px minmax(0,440px);gap:clamp(20px,3vw,44px);justify-content:center;align-items:center;font:600 13.333px/1.5 TwCondensed,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.1em}
+.tw-page .tw-header{position:fixed;inset:0 4.5% auto;height:96px;z-index:500;isolation:isolate;display:grid;grid-template-columns:minmax(0,440px) 125px minmax(0,440px);gap:clamp(20px,3vw,44px);justify-content:center;align-items:center;font:400 13.333px/1.5 TwCondensed,sans-serif;text-transform:uppercase;letter-spacing:.1em}
 .tw-header::before{content:"";position:absolute;inset:0 -5vw -125px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#07110ee6,#07110ec2 22%,#07110e85 43%,#07110e40 65%,#07110e15 83%,#07110e00)}
 .tw-header>nav{display:flex;align-items:center;justify-content:space-around;gap:12px}
 .tw-page .tw-logo{display:block;width:125px;margin:auto}
@@ -52,14 +52,17 @@ body.tw-page{--tw-gold:#edcc94;--tw-bg:#0b1510;--tw-pad:48px;--tw-font:system-ui
 .tw-page .tw-form-block :is(.t-input-title,.t-input-subtitle,.t-checkbox__labeltext,.t-form__bottom-text,.t-form__bottomtext){font-size:14px!important;line-height:1.55!important}
 .tw-page .tw-form-block a{color:var(--tw-gold)!important;text-decoration:underline!important}
 .tw-page .tw-form-block .t-form .t-input{font-family:var(--tw-font);color:#fff!important;background:#12241b!important;border:1px solid #ffffff40!important;border-radius:8px!important;font-size:16px!important;color-scheme:dark}
-.tw-page .tw-form-block .t-input::placeholder{color:#d4ded7!important;opacity:.8}
+.tw-page #allrecords .tw-form-block .t-form :is(.t-input-title,.t-input-subtitle,.t-checkbox__control,.t-input,.t-input-phonemask__select-code){font-weight:400!important;letter-spacing:normal!important}
+.tw-page #allrecords .tw-form-block .t-form .t-input::placeholder{color:#d4ded7!important;opacity:.85!important}
+.tw-page #allrecords .tw-form-block .t-form .t-input-subtitle{opacity:.85!important}
+.tw-page #allrecords .tw-form-block .t-form .t-submit .t-btnflex__text{letter-spacing:inherit!important}
 .tw-page .tw-form-block .t-form .t-input-phonemask__wrap .t-input-phonemask{background:transparent!important;border:0!important}
 .tw-page .tw-form-block .t-submit .t-btnflex__text{color:inherit!important;font:inherit!important}
 .tw-page .tw-form-block .t-form .t-submit:not(:hover) .t-btnflex__bg{background:transparent!important}
 .tw-page .tw-form-block .t-checkbox__indicator{border-color:var(--tw-gold)!important}
 .tw-page .tw-form-block .t-checkbox__indicator::after{border-color:var(--tw-gold)!important}
-.tw-page .tw-form-block .t-form .t-submit{min-height:44px;background:transparent!important;border:2px solid #edcc94a6!important;border-radius:999px!important;color:var(--tw-gold)!important;text-transform:uppercase;font:600 13px/1.3 TwCondensed,sans-serif!important;letter-spacing:.1em}
-.tw-page .tw-form-block .t-form .t-submit:hover{background:#edcc941a!important}
+.tw-page #allrecords .tw-form-block .t-form .t-submit{min-height:44px;box-sizing:border-box;background:transparent!important;border:2px solid #edcc94a6!important;border-radius:999px!important;color:var(--tw-gold)!important;text-transform:uppercase;font:500 12px/1.3 TwCondensed,sans-serif!important;letter-spacing:.14em}
+.tw-page #allrecords .tw-form-block .t-form .t-submit:hover{background:#edcc941a!important}
 .tw-page .tw-form-block .t-form :is(.js-error-control-box .t-input,.t-input[aria-invalid=true]){border-color:#ffb8b8!important}
 .tw-page .tw-form-block .t-input-error{color:#ffb8b8!important}
 .tw-page .tw-footer-inner{display:flex;align-items:flex-start;flex-wrap:wrap;gap:36px;padding-block:72px 56px;font-size:11px}

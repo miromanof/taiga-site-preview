@@ -52,7 +52,7 @@
       managed.set(a, entry);
     }
     const slug = entry.route.split('/').pop();
-    const fallback = (origin || 'https://taiga-wild.ru') + (slug === 'home' ? '/new' : '/new-' + slug);
+    const fallback = (origin || 'https://taiga-wild.ru') + (slug === 'home' ? '/' : '/new-' + slug);
     entry.href = (destinations.get(entry.route) || fallback) + entry.hash;
     if (raw !== entry.href) a.href = entry.href;
     a.target = entry.newTab ? '_blank' : '_top';
@@ -63,10 +63,23 @@
   function refresh() {
     document.querySelectorAll('a[href]').forEach(prepare);
   }
+  let painted = false;
+  function showContent() {
+    if (painted && origin) host.postMessage({type:'taiga:paint'}, origin);
+  }
+  // Wait for the text to have its final metrics before revealing the page.
+  document.addEventListener?.('DOMContentLoaded', () => {
+    requestAnimationFrame(async () => {
+      if (document.fonts) await document.fonts.ready;
+      painted = true;
+      showContent();
+    });
+  }, {once: true});
   window.addEventListener('message', event => {
     if (event.source !== host || !allowed.has(event.origin) || (origin && origin !== event.origin)) return;
     if (event.data?.type !== 'taiga:routes' || !event.data.routes) return;
     origin = event.origin;
+    showContent();
     for (const route of routes) {
       const value = event.data.routes[route];
       if (typeof value !== 'string') continue;
