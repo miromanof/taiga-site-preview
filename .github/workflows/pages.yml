@@ -1578,9 +1578,13 @@ jobs:
           assert(css, 'Menu stylesheet missing');
           fs.appendFileSync(folder + css, `
           @container (max-width: 185px) {
-            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price-row { flex-wrap: nowrap; gap: 4px; }
-            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-serving { white-space: normal; text-align: right; font-size: clamp(11px, 8cqi, 13px); }
-            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price { font-size: min(36px, 20cqi); }
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price-row { flex-wrap: nowrap; gap: 3px; margin-inline-start: -6px; }
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-serving { white-space: normal; text-align: right; font-size: clamp(10px, 8cqi, 13px); }
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price { font-size: min(36px, 21cqi); }
+          }
+          @container (max-width: 115px) {
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price-row { gap: 2px; margin-inline: -7px; }
+            .dish-sample:has(img[src$="/baikal-fish.webp"]) .dish-price { font-size: 20cqi; }
           }
           `);
           NODE
