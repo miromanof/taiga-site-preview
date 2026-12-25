@@ -1195,6 +1195,7 @@ const Forest=(()=>{
     ridge(g,w,159+o,points([[0,126],[.15,105],[.31,142],[.42,122],[.54,151],[.61,134],[.73,151],[.8,129],[.86,138],[1,98]]),r,['#427486','#62939a','#edc28b','#82acaa'],.92);
     coast(g,w,161+o,11,.051,r,'#306571');
     grad(g,w,o+161,o+231,[121,202,173],[17,105,109],2);
+    grad(g,w,o+231,h,[17,105,109],[8,32,49],2);
     for(let i=0;i<w*1.1;i++){
       const y=o+161+r(60),x=r(w);
       rect(g,['#fed78a','#3e9e9c','#a0e2bf','#237782','#f6d893'][F(r(5))]+'ad',x,y,r(9)+1)
@@ -1674,7 +1675,7 @@ const Draw=(()=>{
     plate(g,7,8,125,21);
     for(let j=0;j<4;j++)heart(g,14+j*11,15,j<f.hearts);
     berry(g,66,19,0);text(g,String(f.score).padStart(2,'0'),76,15,light,1,false);
-    Actors.steak(g,103,24,1,t,'idle');text(g,String(f.meat),117,15,light,1,false);
+    Actors.steak(g,103,24,1,f.time,'idle');text(g,String(f.meat),117,15,light,1,false);
     const boss=f.stage===2,s=boss?'ЁЖ':f.stage?'БАЙКАЛ':'ТАЙГА';
     const width=R(min(138,w-198)),x=R((w-width)/2)+15;
     plate(g,x,8,width,21);
