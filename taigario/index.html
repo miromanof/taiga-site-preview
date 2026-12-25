@@ -105,6 +105,42 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #ranking{display:flex;flex-direction:column;justify-content:center}
 #place{margin-top:.64em}
 .win #actions{margin-top:.76em}
+#pad.running{justify-content:flex-end}
+#pad.running div:first-child{display:none}
+#dialog.standings{width:min(37em,93%)}
+#dialog .paths{display:grid;grid-template-columns:1fr 1fr;gap:.85em;margin:.9em auto}
+.paths section{display:flex;flex-direction:column;justify-content:space-between;background:#0b2226;padding:1em .82em;border:2px solid #477962;text-align:left;gap:.55em}
+.paths section+section{border-color:#b78341}
+.paths p,.rules{font-size:.92em;line-height:1.55}
+.paths h3{margin:0;color:#9be6bb;font-size:1.1em}
+.paths section+section h3{color:#ffcb54}
+#dialog .paths button,.links button,.result #actions>*{font-size:.94em;padding:.6em .84em}
+.links{display:flex;justify-content:center;align-items:center;gap:1em;margin-top:1.1em}
+.links button{background:#27514c;color:#ffe4a3;box-shadow:0 .22em #081921}
+#dialog button:disabled{opacity:.55}
+#dialog .rules{color:#b4d7bd;margin:.7em 0}
+#dialog.typing .stats,#dialog.typing .rules,#dialog.typing .links{display:none}
+#dialog #rows{max-height:12.8em;overflow:auto;touch-action:pan-y;margin:.5em 0}
+#rows article{background:#091e22;margin:.35em 0;display:grid;grid-template-columns:2em 1fr 7em 4em;align-items:center;padding:.7em;text-align:left}
+#rows article i{font-style:normal;text-align:center;color:#97dbbd}
+#rows article b{text-align:right}
+#dialog.legends #rows article{grid-template-columns:6em 1fr 6em 3.4em}
+#dialog.result{width:min(39em,94%);padding:1em}
+.result #actions{display:grid;grid-template-columns:1fr 1fr;gap:.75em}
+.result #save{grid-column:1/-1}
+.result #menu{background:#93e5b3;box-shadow:0 .22em #428064}
+#detail{background:#091f23;text-align:left;padding:.64em .9em;display:grid;gap:.34em;align-content:center;font-size:.94em}
+#detail div{display:flex;justify-content:space-between;gap:.3em}
+#dialog.result #place{min-height:1.5em;font-size:.88em;margin-top:.46em}
+#dialog.result #place button{margin:0 .45em}
+#dialog.result #badge{margin-top:.25em}
+#dialog.result #resultBody{margin-top:.58em}
+#dialog .stats{font-size:.9em;line-height:1.55;color:#bae0c5;margin:.8em 0}
+#dialog .stats b{white-space:nowrap}
+#cardPreview{position:absolute;inset:0;background:#06151bfa;z-index:10;display:flex;align-items:center;justify-content:center;gap:2em;color:#ffe4ab;font-size:calc(10 * var(--u))}
+#cardPreview img{height:94%;width:auto;pointer-events:auto;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+#cardPreview .option{display:block;text-align:center;width:100%;margin-top:1.1em}
+#cardPreview p{max-width:14em;line-height:1.6}
 </style></head>
 <body>
 <div id="safe"></div>
@@ -133,7 +169,7 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
 <h2 id="dialogTitle"><canvas></canvas></h2>
 <div id="copy"></div>
-<div id="actions"><a class="option" id="menu" href="https://taiga-wild.ru/new-menu" hidden>Открыть меню</a><button class="option" id="primary"></button><button class="option minor" id="other"></button></div>
+<div id="actions"><button class="option" id="save" hidden>Сохранить результат</button><a class="option" id="menu" href="https://taiga-wild.ru/new-menu" hidden>Открыть меню</a><button class="option" id="primary"></button><button class="option minor" id="other"></button></div>
 </section>
 </div>
 <div role="status" id="announcer"></div>
@@ -1748,7 +1784,7 @@ const Routes=(()=>{
     if(stage===BOSS){
       g.end=Math.max(g.width,480);g.plats=[[0,220,g.end]];
       g.stops=[{x:44,y:220}];
-      g.boss={x:g.end*.63,y:220,home:g.end*.63,face:-1,life:10,clock:.56,pose:'idle',guard:0,turn:0,fan:false,roll:0,hitSide:1};
+      g.boss={x:g.end*.63,y:220,home:g.end*.63,face:-1,life:g.easy?5:10,clock:.56,pose:'idle',guard:0,turn:0,fan:false,roll:0,hitSide:1};
     }else if(stage===1){
       g.end=7360;g.plats=reefs;
       g.stops=[[49,124],[406,156],[864,156],[1282,144],[1765,126],[2160,116],[2625,121],[3094,136],[3516,103]].map(([x,y])=>({x,y}));
@@ -1769,10 +1805,11 @@ const Routes=(()=>{
       const banks=shores[stage],last=banks.at(-1);
       g.end=last[0]+last[2];g.stops=[];g.plats=[];
       banks.forEach(([x,y,len,kind],i)=>{
-        g.plats.push([x,y,len]);
+        const lip=g.easy&&i?Math.max(0,Math.min(28,x-banks[i-1][0]-banks[i-1][2]-28)):0;
+        g.plats.push([x-lip,y,len+lip]);
         if(stage===3&&i===banks.length-1){
           g.stops.push({x:x+23,y});
-          g.grizzly={gate:x,home:x+289,x:x+289,y,life:3,face:-1,cool:.65,guard:0,pose:'idle',active:false};
+          g.grizzly={gate:x,home:x+289,x:x+289,y,maxLife:g.easy?2:3,life:g.easy?2:3,face:-1,cool:.65,guard:0,pose:'idle',active:false};
           return
         }
         if(i===0||stage===0&&i<6||i%2===0)g.stops.push({x:x+(i===0?49:34),y});
@@ -1794,7 +1831,8 @@ const Routes=(()=>{
       }
       for(const [x,y,len,amp] of crossings[stage]){
         if(stage===3&&x>=8023||stage===0&&x===1985)continue;
-        const tile=[x,y,len],overGap=!banks.some(([l,,w])=>x+len/2>=l&&x+len/2<=l+w);
+        const pad=g.easy?24:0;
+        const tile=[x-pad,y,len+2*pad],overGap=!banks.some(([l,,w])=>x+len/2>=l&&x+len/2<=l+w);
         Object.assign(tile,{bridge:true,base:y,amp:amp||0,fragile:stage>=2&&x>g.end*.5&&overGap});
         g.plats.push(tile);row(x+10,y-21,3,(len-20)/2);
       }
@@ -1812,6 +1850,51 @@ const Routes=(()=>{
   }
   return {init}
 })();
+
+;
+// The same obstacle queue is used on every screen and in the server replay.
+function createChase(season,easy){
+  let seed=(Number(season.replace('-',''))*997)>>>0;
+  function roll(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+  const a={age:0,distance:0,velocity:0,hero:159,y:218,vy:0,held:false,buffer:0,hit:0,obstacles:[],next:530,flash:0,landed:0};
+  a.step=(dt,k,sound)=>{
+    a.age+=dt;
+    if(a.hit){a.hit+=dt;return a.hit>=1.28}
+    if(a.age<2){a.held=!!k.up;return false}
+    const speed=(easy?128:156)+Math.min(easy?108:168,(a.age-2)*(easy?1.6:2.1));
+    a.velocity=speed;a.distance+=speed*dt;
+    if(k.up&&!a.held)a.buffer=.13;
+    a.held=!!k.up;
+    if(a.y>=218&&a.buffer>0){a.vy=easy?-296:-275;a.buffer=0;sound('jump')}
+    a.buffer-=dt;
+    a.vy+=dt*728;a.y+=a.vy*dt;
+    if(a.y>=218){a.y=218;a.vy=0}
+    while(a.next-a.distance<760){
+      const type=Math.floor(roll()*3);
+      a.obstacles.push({x:a.next,w:[25,30,20][type],h:[20,24,29][type],type});
+      // Leave at least a full jump plus a recovery window at the next obstacle.
+      a.next+=Math.ceil((speed+9)*((easy?1.44:1.13)+roll()*.67))
+    }
+    const o=a.obstacles[0],x=o.x-a.distance-a.hero;
+    if(x+o.w< -25)a.obstacles.shift();
+    else if(x<6&&x+o.w> -6&&a.y>218-o.h+3){
+      a.hit=dt;a.y=218;sound('thud')
+    }
+    const wave=Math.max(0,Math.sin((a.distance/102)*Math.PI));
+    if(a.landed>.02&&wave<=.02)sound('thud');
+    a.landed=wave;
+    return false
+  };
+  return a
+}
+function bonusScore(g){
+  return 50*g.clean+75*g.cleanBoss+100*Number(g.cones+g.chest===4)+g.speedBonus+Math.floor(g.meters/10)
+}
+function raceTime(ticks){return Math.round(ticks*100/120)}
+function clockLabel(ticks){
+ const cs=raceTime(ticks);
+ return Math.floor(cs/6000)+':'+String(Math.floor(cs/100)%60).padStart(2,'0')+'.'+String(cs%100).padStart(2,'0')
+}
 
 ;
 // Gameplay is independent of drawing and input devices. Positions refer to the feet.
@@ -1834,22 +1917,28 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     g.cam=clamp(cp.x-g.width*.3,0,max(0,g.end-g.width));
   }
   function zone(stage){
-    g.boss=null;g.stage=stage;g.level=route.indexOf(stage)+1;g.death=0;g.shake=0;g.age=0;g.mode='playing';g.hearts=4;g.fx=[];g.bullets=[];g.creatures=[];g.loot=[];g.toastTime=0;
+    g.boss=null;g.stage=stage;g.level=route.indexOf(stage)+1;g.death=0;g.shake=0;g.age=0;g.mode='playing';g.hearts=g.maxHearts;g.fx=[];g.bullets=[];g.creatures=[];g.loot=[];g.toastTime=0;
     Routes.init(g,stage);
+    if(g.easy){
+      g.sentries=g.sentries.filter((_,i)=>i%2===1);
+      g.traps=g.traps.filter((_,i)=>i%2===0)
+    }
     g.check=0;spawn(g.stops[0]);
     if(stage===1){sound('splash');burst(49,120,'bubble',16)}
     if(stage===BOSS)tell('Дождись стрелки над ежом',3)
   }
-  function start(){g.time=0;g.score=0;g.pearls=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;zone(route[0])}
+  function start(easy=false,season='2026-12'){
+    Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
+    g.time=0;g.score=0;g.pearls=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;zone(route[0])}
   function resume(){
     if(g.mode==='lost'){
       if(g.stage===BOSS)zone(BOSS);
       else {
         if(g.grizzly?.life&&g.grizzly.active){
-          const a=g.grizzly;Object.assign(a,{x:a.home,cool:.65,guard:0,pose:'idle',active:false,life:3});
+          const a=g.grizzly;Object.assign(a,{x:a.home,cool:.65,guard:0,pose:'idle',active:false,life:g.easy?2:3});
           g.traps=g.traps.filter(o=>!o.arena)
         }
-        spawn(g.stops[g.check]);g.hearts=4;g.player.safe=2;g.death=0;g.mode='playing';
+        spawn(g.stops[g.check]);g.hearts=g.maxHearts;g.player.safe=2;g.death=0;g.mode='playing';
         g.creatures.forEach(a=>{if(g.stage===1){a.x=a.home;a.y=a.base;a.cool=1;a.attack=0;a.wind=0}})
       }
     }else if(g.mode==='paused')g.mode='playing'
@@ -1858,6 +1947,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     const p=g.player;
     if(g.mode!=='playing'||((p.safe>0||g.shield>0)&&!fall))return;
     sound('hit');burst(p.x,p.y-15,'hit');
+    g.unclean=true;if(g.stage===BOSS||g.grizzly?.active)g.bossHit=true;
     g.chain=0;g.hearts--;g.shake=.18;
     if(!g.hearts){
       g.mode='falling';g.death=0;g.toastTime=0;g.shake=0;p.safe=0;p.vx=p.vy=0;
@@ -1867,7 +1957,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     if(fall){
       spawn(g.stops[g.check]);g.player.safe=1.6;
     }else{
-      p.vx=direction*95;p.vy=g.stage===1?-55:-138;p.floor=false;p.safe=1.55;p.knock=.19
+      p.vx=direction*95;p.vy=g.stage===1?-55:-138;p.floor=false;p.safe=g.easy?2.45:1.55;p.knock=.19
     }
   }
   function owl(a,p,dt){
@@ -1937,7 +2027,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     p.buffer-=dt;
     if(k.up&&!p.held)p.buffer=.13;
     if(p.buffer>0&&p.coyote>0&&p.knock<=0){
-      p.buffer=0;p.coyote=0;p.vy=-287;p.floor=false;p.cut=true;
+      p.buffer=0;p.coyote=0;p.vy=g.easy?-318:-287;p.floor=false;p.cut=true;
       burst(p.x,p.y,'dust',4);sound('jump')
     }
     if(!k.up&&p.cut&&p.vy<-135)p.vy=-135;
@@ -1959,7 +2049,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       if(p.x+6<x||p.x-6>x+w)continue;
       if(p.vy>=0&&prev<=y+.1&&p.y>=y){
         if(platform.fragile&&!platform.breakAt){
-          platform.breakAt=g.time+BREAK_DELAY;sound('crack')
+          platform.breakAt=g.time+g.delay;sound('crack')
         }
         g.chain=0;p.floor=true;p.ride=platform;p.vy=0;p.y=y;p.cut=false
       }
@@ -1967,11 +2057,12 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     if(p.y>286)return hurt(0,true);
     if(p.floor&&abs(p.vx)>80&&Math.floor(g.age*9)!==Math.floor((g.age-dt)*9))
       g.fx.push({x:p.x-p.face*6,y:p.y-2,vx:-p.face*22,vy:-19,left:.18,type:'dust'});
-    if(g.stage===BOSS)return hedgehog(dt,p,prev);
+    if(g.stage===BOSS)return hedgehog(dt*g.rate,p,prev);
     if(g.stage===3){
-      icicles(p,dt);grizzly(dt,p,prev);
+      icicles(p,dt*g.rate);grizzly(dt*g.rate,p,prev);
       if(g.traps.length>35)g.traps=g.traps.filter(a=>a.phase!=='gone')
     }
+    dt*=g.rate;
     for(const a of g.creatures){
       if(g.mode!=='playing'||a.dead||abs(p.x-a.x)>480)continue;
       if(a.kind==='owl'){owl(a,p,dt);continue}
@@ -2005,6 +2096,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }
     if(Math.floor(g.age*6)!==Math.floor((g.age-dt)*6))
       g.fx.push({x:p.x-p.face*13,y:p.y-13,vx:-p.face*9,vy:-25,left:.6,type:'bubble'});
+    dt*=g.rate;
     for(const f of g.creatures){
       if(f.dead||f.x>p.x+450)continue;
       f.cool-=dt;
@@ -2076,6 +2168,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       p.vx=(sign(p.x-a.x)||-1)*114;p.knock=.41;
       burst(p.x,p.y,'gold');g.shake=.12;
       if(!a.life){
+        if(!g.bossHit)g.cleanBoss++;
         g.traps=g.traps.filter(o=>!o.arena);takeSteak(a.x,a.y-18,true);tell('Перевал пройден',1.65)
       }else sound('pickup')
     }else hurt(sign(p.x-a.x)||-1)
@@ -2146,13 +2239,24 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       b.life--;burst(b.x,181,'gold',14);g.shake=.13;b.pose=b.life?'hurt':'defeat';b.clock=.42;
       p.y=178;p.vy=-216;p.cut=false;p.vx=(sign(p.x-b.x)||-1)*136;p.knock=.43;
       p.safe=.93;g.bullets=[];g.toastTime=0;
-      if(!b.life){g.mode='walkout';g.age=0;g.shake=0}
+      if(!b.life){
+        if(!g.bossHit)g.cleanBoss++;
+        g.finishTicks=g.ticks;g.speedBonus=clamp(600-Math.floor(g.ticks/120),0,300);
+        g.chase=createChase(g.season,g.easy);g.shake=0;sound('splash')
+      }
       else sound('pickup')
     }else if(b.pose==='dizzy'&&p.y<201)return;
     else hurt(sign(p.x-b.x)||-1)
   }
   function step(dt,k){
     if(!['playing','walkout','falling'].includes(g.mode))return;
+    g.ticks++;
+    if(g.chase){
+      const done=g.chase.step(dt,k,sound);
+      g.meters=Math.floor(g.chase.distance/10);
+      if(done){g.chase=null;g.mode='walkout';g.age=0;g.fx=[];g.cam=0;Object.assign(g.player,{x:58,y:220,vy:0,vx:0,face:1,safe:0})}
+      return
+    }
     g.shield=max(0,g.shield-dt);g.time+=dt;g.age+=dt;g.toastTime-=dt;g.shake=max(0,(g.shake||0)-dt);
     for(const el of g.fx){
       el.x+=dt*el.vx;el.y+=dt*el.vy;el.left-=dt;
@@ -2181,17 +2285,17 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       }
       if(g.stage===1)swim(dt,k);else walk(dt,k);
       if(g.mode!=='playing'||g.player!==p)return;
-      if(g.stage!==BOSS&&!g.grizzly?.active)patrol(dt,p);
+      if(g.stage!==BOSS&&!g.grizzly?.active)patrol(dt*g.rate,p);
       if(g.mode!=='playing')return;
       for(const l of g.loot){
         if(!l.taken&&abs(l.x-p.x)<14&&abs(l.y-p.y+(g.stage===1?10:17))<19){
           const heal=l.item==='nut'||l.item==='life';
-          if(heal&&g.hearts===4)continue;
+          if(heal&&g.hearts===g.maxHearts)continue;
           const point=l.item==='berry'||l.item==='pearl';
           l.taken=true;burst(l.x,l.y,l.item==='pearl'?'bubble':'gold',point?5:16);sound('pickup');
           if(point){
             if(l.item==='pearl')g.pearls++;
-            if(++g.score%8===0&&g.hearts<4){g.hearts++;tell('+1 сердце',1)}
+            if(++g.score%8===0&&g.hearts<g.maxHearts){g.hearts++;tell('+1 сердце',1)}
           }else if(l.item==='gold'){g.cones++;tell('Золотая шишка +20',1.65)}
           else if(l.item==='chest'){g.chest++;tell('Золотой сундук +20',1.65)}
           else if(heal){
@@ -2203,14 +2307,14 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       }
       const next=g.stops[g.check+1];
       if(next&&p.x>=next.x&&(g.stage===1||p.floor)){g.check++;if(!g.grizzly?.active)tell(g.stage===1?'Буй пройден':'Привал сохранён',1.05)}
-      if(g.stage<BOSS&&!g.grizzly?.life&&p.x>=g.end-27){zone(route[g.level]);return}
+      if(g.stage<BOSS&&!g.grizzly?.life&&p.x>=g.end-27){if(!g.unclean)g.clean++;g.unclean=g.bossHit=false;zone(route[g.level]);return}
     }
     const goal=clamp(p.x-g.width*((g.stage===BOSS||g.grizzly?.active) ? .5 : .31),0,max(0,g.end-g.width));
     g.cam+=(goal-g.cam)*(1-Math.exp(-dt*12))
   }
   return {g,start,resume,step}
 }
-function tallyPoints(g){return g.score+5*g.meat+g.bonus+20*(g.cones+g.chest)}
+function tallyPoints(g){return g.score+5*g.meat+g.bonus+20*(g.cones+g.chest)+bonusScore(g)}
 
 ;
 const Draw=(()=>{
@@ -2425,7 +2529,7 @@ const Draw=(()=>{
       for(let i=0;i<row.length;i++)if(row[i]!=='.')rect(g,pigment[row[i]],x+i-7,y+j-top)
     })
   }
-  function highBridge(g,a,l,y,ice,now){
+  function highBridge(g,a,l,y,ice,now,delay){
     const len=a[2];
     if(ice&&a.fragile){
       rect(g,'#112944',l,y,len,11);rect(g,'#4e86c3',l+1,y+1,len-2,8);
@@ -2438,7 +2542,7 @@ const Draw=(()=>{
     }else Wild.platform(g,l,y,len,true,ice);
     if(!a.fragile)return;
     if(a.breakAt&&!a.falling){
-      const left=clamp((a.breakAt-now)/BREAK_DELAY,0,1);
+      const left=clamp((a.breakAt-now)/delay,0,1);
       const width=R(len*left);
       rect(g,'#301d29',l,y+11,len,3);
       if(width)rect(g,left>.4?'#ffcd49':'#ff6237',l+F((len-width)/2),y+11,width,2)
@@ -2486,7 +2590,7 @@ const Draw=(()=>{
       for(let i=-1;i<=1;i++)rect(g,ivory,u+i*4-1,v+2,2,4)
     }
     plate(g,x-21,y-82,43,14);
-    for(let j=0;j<3;j++)heart(g,x-15+j*11,y-78,j<a.life);
+    for(let j=0;j<(a.maxLife||3);j++)heart(g,x-15+j*11,y-78,j<a.life);
     if(raise){disk(g,'#c4282b',x+32*a.face,y-74,7);text(g,'!',x+32*a.face,y-77,light)}
   }
   function confetti(g,w,t){
@@ -2498,7 +2602,7 @@ const Draw=(()=>{
   }
   function hud(g,w,f){
     plate(g,7,8,135,21);
-    for(let j=0;j<4;j++)heart(g,14+j*11,15,j<f.hearts);
+    for(let j=0;j<f.maxHearts;j++)heart(g,12+j*(f.easy?8:11),15,j<f.hearts);
     item(g,66,18,f.stage===1?'pearl':'berry');text(g,String(f.score).padStart(2,'0'),76,15,light,1,false);
     Actors.steak(g,110,24,1,f.time,'idle');text(g,String(f.meat),124,15,light,1,false);
     if(f.cones||f.chest||f.shield>0){
@@ -2514,7 +2618,7 @@ const Draw=(()=>{
     plate(g,x,8,width,21);
     if(boss){
       text(g,s,x+14,15,amber);
-      for(let j=0;j<10;j++)heart(g,x+32+j*10.6,15,j<f.boss.life)
+      for(let j=0;j<(f.easy?5:10);j++)heart(g,x+32+j*10.6,15,j<f.boss.life)
     }else{
       text(g,f.level+' · '+s,x+width/2,12);
       rect(g,'#375252',x+8,22,width-16,3);rect(g,amber,x+8,22,max(1,(width-16)*f.player.x/(f.end-27)),3)
@@ -2524,6 +2628,7 @@ const Draw=(()=>{
     if(line){const size=line.length*6+18,top=f.stage===1?238:38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
   }
   function world(g,w,f,t){
+    if(f.chase)return Runner.draw(g,w,f);
     const {stage,cam,player:p}=f,offset=R(cam),water=stage===1;
     g.save();
     if(f.shake>0)g.translate(R(sin(t*130)*1.5),R(sin(t*91)*1.5));
@@ -2549,7 +2654,7 @@ const Draw=(()=>{
         continue
       }
       if(water)Lake.rock(g,l,y,len,h,y===0,t);
-      else if(wild&&a.bridge)highBridge(g,a,l,R(y),stage===3,f.time);
+      else if(wild&&a.bridge)highBridge(g,a,l,R(y),stage===3,f.time,f.delay);
       else if(wild)Wild.platform(g,l,y,len,false,stage===3);
       else if(!a.bridge)Forest.ground(g,l,y,len,270-y);
       else Forest.log(g,l,y,len)
@@ -2605,7 +2710,7 @@ const Draw=(()=>{
     }
     if(stage===BOSS){
       const b=f.boss,bx=R(b.x)-offset;
-      if(b.life||f.age<.85){
+      if(b.life){
         const warning=['prepare','charge','windup','repeat'].includes(b.pose);
         if(b.pose==='roll')ball(g,bx,(b.x-b.from)*.062,true);
         else Actors.hedgehog(g,bx,220,b.face,t,warning?'charge':b.pose);
@@ -2665,6 +2770,88 @@ const Draw=(()=>{
 })();
 
 ;
+const Runner=(()=>{
+ const {rect:r,line:l,disk:d}=Forest,{plate,text}=Draw;
+ const ink='#102338',deep='#24506a',teal='#3f8690',silver='#97c7be',frost='#fff6d8',gold='#ffd163',R=Math.round;
+ // Origin is the nose. A hinged jaw, flapping tail and swept fins track each hop.
+ function omul(g,x,y,t,open=0){
+  g.save();g.translate(R(x),R(y));const kick=R(5*Math.sin(t)),jaw=R(4+open*10);
+  function fin(x,y,u,v,size){
+   for(let i=size;i>=0;i--){
+    const z=i/size;
+    l(g,i===size||!i?ink:i%4===0?teal:i>size*.6?deep:'#598d98',x+i,y,u+R(i*1.35),v+R(z*5),2)
+   }
+  }
+  fin(-87,0,-117,-21+kick,17);fin(-87,0,-114,21+kick,16);
+  fin(-66,-14,-65,-33,22);fin(-81,-9,-85,-17,8);fin(-58,13,-70,24-kick,12);
+  for(let i=0;i<93;i++){
+   const h=Math.max(5,R(23*Math.sqrt(Math.max(0,1-((i-39)/52)**2))));
+   const base=R((i>66?(i-66)*kick/25:0)+Math.sin(i*.06)*1.5);
+   const v=-h+base,b=h+base;
+   r(g,ink,-i,v,1,h*2+1);r(g,deep,-i,v+2,1,h*2-3);
+   r(g,teal,-i,v+R(h*.27),1,R(h*1.43));r(g,silver,-i,v+R(h*.68),1,R(h*1.11));
+   r(g,'#d7e8d4',-i,base+2,1,Math.max(1,h-4));r(g,frost,-i,base+R(h*.53),1,Math.max(1,R(h*.45)-2))
+  }
+  for(let i=0;i<10;i++)for(let j=0;j<4;j++){
+   const u=-36-i*5-j%2*2,v=-12+5*j+R(i*i*.054);
+   if(j===0&&i%3!==1)r(g,ink,u,v,2,2);
+   else {r(g,j<2?'#7fb4ac':'#f9fee4',u,v,3,1);r(g,j<2?deep:'#85b5b2',u-1,v+1,2,1)}
+  }
+  l(g,'#9bdbca',-59,-15,-40,-18,2);l(g,'#9bdbca',-40,-18,-28,-17,2);
+  l(g,deep,-29,-7,-32,7,2);l(g,deep,-32,7,-24,14,2);l(g,frost,-30,6,-24,11,2);
+  fin(-42,2,-58,11+kick,12);
+  // Jaw and coral mouth
+  d(g,ink,-10,5,12,jaw);d(g,'#771e36',-10,6,10,jaw-2);
+  d(g,'#ed6e50',-10,5+R(jaw*.45),7,R(jaw*.36));
+  l(g,ink,-16,6+jaw,0,3+jaw,3);l(g,frost,-16,5+jaw,0,2+jaw,2);
+  l(g,ink,-16,4-jaw,1,3-jaw,3);l(g,silver,-16,3-jaw,1,2-jaw,2);
+  d(g,ink,-19,-10,10,11);d(g,frost,-19,-10,8,9);d(g,gold,-16,-9,5,6);
+  d(g,ink,-15,-9,4,5);r(g,'#ffffff',-16,-13,3,3);
+  l(g,ink,-27,-20,-13,-23,3);r(g,ink,-6,-10,2,2);
+  g.restore()
+ }
+ function obstacle(g,x,o){
+  const y=218-o.h;
+  if(o.type===1){
+   for(let i=0;i<3;i++){const u=x+[8,22,15][i],v=[211,211,202][i];
+    d(g,'#281e27',u,v,8);d(g,'#995332',u,v,7);d(g,'#ffb651',u,v,5);d(g,'#b96331',u,v,3);r(g,'#ffd97b',u-1,v,2,2)}
+  }else if(o.type===0){
+   d(g,ink,x+12,y+11,14,11);d(g,'#475066',x+12,y+10,12,9);d(g,'#829591',x+10,y+7,9,6);
+   r(g,'#d1d6ac',x+6,y+2,10,3);r(g,'#96ba54',x+3,y,10,3);r(g,'#53576b',x+8,y+10,4,3);
+  }else{
+   r(g,'#281f2a',x,y,20,o.h);r(g,'#894535',x+2,y+4,16,o.h-6);
+   for(let i=3;i<19;i+=5)r(g,'#ca7838',x+i,y+4,2,o.h-9+i%4);
+   d(g,ink,x+10,y+2,11,4);d(g,'#ffce6d',x+10,y+2,9,3);r(g,'#b46738',x+5,y+2,8);
+   l(g,'#392131',x+18,y+18,x+24,y+10,4);l(g,'#a24b2e',x+18,y+18,x+24,y+10,2)
+  }
+ }
+ function draw(g,w,f){
+  const a=f.chase,b=R(a.distance),t=a.age,hit=Math.min(1,a.hit*2.2);
+  Forest.sky(g,w,270,b,t);
+  for(let x=-(b%480);x<w;x+=480)Forest.ground(g,x,218,480,52);
+  for(const o of a.obstacles)if(o.x-b<w+10)obstacle(g,o.x-b,o);
+  const x=109+8*Math.sin(t*4)+hit*85,y=193-a.landed*26;
+  d(g,'#0c1a21aa',R(x-51),218,43,3);
+  for(let i=0;i<13;i++){
+   const u=(t*2+i*.23)%1;
+   r(g,['#916043',gold,'#d7eabb'][i%3],R(x-68-65*u),R(216-85*u*(1-u)),4,3)
+  }
+  if(hit<.85){
+   d(g,'#09182788',a.hero,218,11,2);
+   Actors.hero(g,a.hero,R(a.y-hit*50*(1-hit)),1,t,a.y<218||a.hit?'jump':a.velocity?'run':'idle')
+  }
+  omul(g,x,y,t*13,hit?1-hit:Math.max(0,Math.sin(t*4)));
+  plate(g,8,8,99,21);text(g,f.meters+' М',36,15,frost);text(g,'+'+Math.floor(f.meters/10),80,15,gold);
+  const label=a.hit?'ДОГНАЛ! +'+Math.floor(f.meters/10):a.age<2?'ОМУЛЬ ВЫШЕЛ НА БЕРЕГ!':'';
+  if(label){
+   plate(g,R(w/2)-144,57,288,46);text(g,label,w/2,64,gold,2);
+   text(g,a.hit?'ОЧКИ ЗА ПОГОНЮ':'ПРЫГАЙ ЧЕРЕЗ ПРЕПЯТСТВИЯ',w/2,88,frost)
+  }else if(a.age<6){plate(g,R(w/2)-81,38,162,20);text(g,'10 М  +1 ОЧКО',w/2,44,gold)}
+ }
+ return {draw,omul}
+})();
+
+;
 const Sounds={jump:'data:audio/mpeg;base64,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',
 pickup:'data:audio/mpeg;base64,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',
 splash:'data:audio/mpeg;base64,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',
@@ -2677,6 +2864,7 @@ const view=$('screen'),ctx=view.getContext('2d',{alpha:false});
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 let width=480,scale=1,isHelp=false,muted=false,clock=0,previous=0,acc=0,activeMode='';
 const keys=new Set(),pointers=new Map();
+let leagueRun=null;
 let jumpTap=false,isBoard=false,journey=null,prevMask=-1;
 function recordStep(input){
   if(journey&&journey.ticks<=216000){
@@ -2713,7 +2901,7 @@ function music(){
   const enabled=!document.hidden&&!muted&&!musicOff&&audioOn;
   const victory=f.mode==='won'||f.mode==='walkout';
   const wanted=!enabled?null:victory?'victory':f.mode!=='playing'?null:
-    f.stage===BOSS?'guard':f.stage===1?'baikal':f.stage===0?'east':'moon';
+    f.chase?'east':f.stage===BOSS?'guard':f.stage===1?'baikal':f.stage===0?'east':'moon';
   if(track&&track.id===wanted)return;
   if(track){
     const now=audioEngine.currentTime;
@@ -2750,7 +2938,7 @@ function bootAudio(){
 function playSound(name){
   if(!audioOn||muted||!buffers[name])return;
   const src=audioEngine.createBufferSource(),gain=audioEngine.createGain();
-  src.buffer=buffers[name];gain.gain.value=({pickup:.47,jump:.96,steak:.97,loss:.74,unlock:.85,crack:.39,thud:.62,bubbles:.104})[name]||.72;
+  src.buffer=buffers[name];gain.gain.value=({pickup:.47,jump:.96,steak:.97,loss:.74,unlock:.85,crack:.39,thud:f.chase?.21:.62,bubbles:.104})[name]||.72;
   src.connect(gain);gain.connect(audioEngine.destination);src.start()
 }
 function resize(){
@@ -2835,37 +3023,40 @@ function controls(){
 function show(){
   const mode=f.mode,title=mode==='title',won=mode==='won',pause=mode==='paused',lost=mode==='lost';
   const modal=isBoard||isHelp||won||pause||lost;
-  $('dialog').className=isBoard?'standings':'';
-  activeMode=mode+f.stage;music();if(mode!=='playing')release();
+  $('dialog').className=isBoard?'standings '+isBoard:won?'result':'';
+  activeMode=mode+f.stage+!!f.chase;music();if(mode!=='playing')release();
   $('cover').hidden=!title||modal;$('tips').hidden=!title||modal||touch;
   $('tools').hidden=modal||mode==='walkout'||mode==='falling';$('pause').hidden=title;
   $('full').hidden=!title||!document.fullscreenEnabled;
   $('pad').hidden=!touch||mode!=='playing';
+  $('actions').hidden=!!isBoard;$('save').hidden=!won;
+  $('pad').classList.toggle('running',!!f.chase);
   $('sink').hidden=f.stage!==1;
   $('jump').setAttribute('aria-label',f.stage===1?'Плыть вверх':'Прыжок');
   $('shade').hidden=!modal;$('shade').className=won||isBoard?'win':'';
   $('cover').inert=modal;
   if(!modal){
     $('copy').replaceChildren();
-    $('announcer').textContent=title?'Главное меню':mode==='walkout'?'Ёж побеждён':mode==='falling'?'Сердца закончились':f.stage===BOSS?'Финал. Колючий ёж':'Уровень '+f.level+'. '+stages[f.stage];
+    $('announcer').textContent=title?'Главное меню':mode==='walkout'?'Ёж побеждён':mode==='falling'?'Сердца закончились':f.chase?'Беги от омуля и перепрыгивай препятствия':f.stage===BOSS?'Финал. Колючий ёж':'Уровень '+f.level+'. '+stages[f.stage];
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
     return
   }
-  const caption=isBoard?'ЛУЧШИЕ ИГРОКИ':isHelp?'КАК ИГРАТЬ':won?'ТАЙГАРИО!':pause?'ПАУЗА':'ЕЩЁ ПОПЫТКУ';
+  const caption=isBoard?({modes:'ВЫБЕРИ ПУТЬ',signup:'ДИКАЯ ЛИГА',legends:'ЛЕГЕНДЫ ТАЙГИ',top:'ДИКАЯ ЛИГА'})[isBoard]:isHelp?'КАК ИГРАТЬ':won?'ТАЙГАРИО!':pause?'ПАУЗА':'ЕЩЁ ПОПЫТКУ';
   $('dialogTitle').setAttribute('aria-label',caption);
   const c=panel($('dialogTitle'),caption.length*6,7);
   text(c,caption,0,0,'#ffcf6a',1,false);
   const manual=touch?'Беги кнопками ← → и прыгай кнопкой ↑. В воде плыви вверх и вниз кнопками ↑ ↓.':'Беги стрелками ← → и прыгай пробелом. В воде используй ↑ и ↓.';
-  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай жемчуг. Ракушка даёт защиту, сердце лечит. Остерегайся рыб и их выстрелов.','Перепрыгивай с треснувших брёвен за 0,5 секунды.','Лёд трескается! Уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
+  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай жемчуг. Ракушка даёт защиту, сердце лечит. Остерегайся рыб и их выстрелов.','Перепрыгивай с треснувших брёвен за '+(f.easy?'1,2':'0,5')+' секунды.','Лёд трескается! Уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
   $('copy').innerHTML=isHelp?
     '<div id="guide"><p>'+manual+'</p><p><b>Комбо.</b> Прыгай на зверей подряд, удерживая прыжок. За стейки получишь 5, 10 и 15 очков.</p>'+
     '<div class="guideRow"><canvas id="helpPoint"></canvas>Ягоды и жемчужины — по 1 очку. Каждая восьмая лечит</div>'+
     '<div class="guideRow"><canvas id="helpCap"></canvas>Мухомор и ракушка дают защиту на 5 секунд</div>'+
     '<div class="guideRow"><canvas id="helpNut"></canvas>Орех и сердце в пузырьке лечат на одно сердце</div>'+
     '<div class="guideRow"><canvas id="helpGold"></canvas>Шишка на суше или сундук на дне — 20 очков</div>'+
-    '<p><b>Трещины?</b> Прыгай дальше за 0,5 секунды.</p>'+
+    '<p><b>Трещины?</b> На прыжок 0,5 с. На прогулке — 1,2 с.</p>'+
     '<p><b>Ёж.</b> Перепрыгивай иглы и катящегося ежа. Атакуй сверху по стрелке.</p></div>':
     won||isBoard?'':
+    pause&&f.chase?'<p>Омуль вышел на берег! Перепрыгивай препятствия. Каждые 10 м добавят очко.</p>':
     pause?'<p>'+manual+'</p><p><b>'+stages[f.stage]+'.</b> '+hints[f.stage]+'</p>':
     '<p>'+(f.stage===BOSS?'Начни бой с полными сердцами.':f.stage===1?'Продолжи с последнего буя.':'Продолжи с последнего привала.')+' '+hints[f.stage]+'</p>';
   $('primary').textContent=isHelp||isBoard?'Играть':won?'Сыграть ещё':pause?'Продолжить':'Попробовать ещё';
@@ -2877,9 +3068,10 @@ function show(){
     const c=el.getContext('2d');Draw.item(c,8,8,land);Draw.item(c,26,8,water)
   }
   if(won||isBoard)showBoard(won);
-  if(!touch)$(won?'menu':'primary').focus({preventScroll:true})
+  if(!touch&&!isBoard)$(won?'menu':'primary').focus({preventScroll:true})
 }
-function start(){isBoard=false;journey={version:4,width,ticks:0,changes:[]};prevMask=-1;bootAudio();songTime.east=songTime.baikal=songTime.moon=songTime.guard=songTime.victory=0;isHelp=false;game.start();show()}
+function selectMode(){bootAudio();back();isBoard='modes';show()}
+function start(easy=false,entry=null){isBoard=false;leagueRun=entry;journey={version:5,width,ticks:0,changes:[]};prevMask=-1;bootAudio();songTime.east=songTime.baikal=songTime.moon=songTime.guard=songTime.victory=0;isHelp=false;game.start(easy,entry?.season||localSeason());show()}
 function back(){isHelp=isBoard=false;f.mode='title';f.stage=0;show()}
 function pause(){
   if(f.mode==='playing')f.mode='paused';
@@ -2888,7 +3080,7 @@ function pause(){
   else return;
   show()
 }
-$('leaders').onclick=()=>{isBoard=true;show()};$('play').onclick=start;$('help').onclick=()=>{isHelp=true;show()};
+$('leaders').onclick=()=>{isBoard='top';show()};$('play').onclick=selectMode;$('help').onclick=()=>{isHelp=true;show()};
 $('pause').onclick=pause;$('other').onclick=back;
 $('primary').onclick=()=>{
   if(f.mode==='paused'||f.mode==='lost'){
@@ -2896,7 +3088,7 @@ $('primary').onclick=()=>{
     // Keep the arena used by the first attempt even after rotating the phone.
     if(f.mode==='lost'&&f.stage===BOSS&&journey)f.width=journey.width;
     game.resume();f.width=width;show()
-  }else start()
+  }else selectMode()
 };
 $('music').onclick=()=>{
   musicOff=!muted&&!musicOff;
@@ -2923,7 +3115,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)pause();return}
   if(f.mode!=='playing'){
     if(e.repeat&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();return}
-    if((e.code==='Enter'||e.code==='Space')&&document.activeElement===document.body&&f.mode==='title'&&!isHelp&&!isBoard){e.preventDefault();start()}
+    if((e.code==='Enter'||e.code==='Space')&&document.activeElement===document.body&&f.mode==='title'&&!isHelp&&!isBoard){e.preventDefault();selectMode()}
     return
   }
   if(mapping[e.code]){e.preventDefault();if(!e.repeat){keys.add(mapping[e.code]);if(mapping[e.code]==='up')jumpTap=true}}
@@ -2943,7 +3135,7 @@ window.addEventListener('blur',leave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();music();previous=0});
 window.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('resize',resize);
-document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>{if(!e.target.closest('#cardPreview'))e.preventDefault()});
 function paint(){
   if(f.mode==='title')Draw.title(ctx,width,270,motion.matches?0:clock);
   else Draw.world(ctx,width,f,f.mode==='won'?clock:f.time)
@@ -2955,8 +3147,9 @@ function frame(ms){
     const k=controls();acc+=dt;
     while(acc>=1/120){
       recordStep(jumpTap&&!k.up?{...k,up:true}:k);jumpTap=false;acc-=1/120;
-      if(activeMode!==f.mode+f.stage){show();acc=0;break}
+      if(activeMode!==f.mode+f.stage+!!f.chase){show();acc=0;break}
     }
+    if(f.chase&&track?.id==='east')track.src.playbackRate.value=1.07+Math.min(.29,f.chase.age*.004)
   }else acc=0;
   if(playing||f.mode==='won'||f.mode==='title'||frame.dirty)paint();
   frame.dirty=false;requestAnimationFrame(frame)
@@ -2983,7 +3176,7 @@ function explicitNickname(name){
 
 ;
 // The scoreboard is the only online part of the game.
-const SCORE_URL='https://taigario-baikal-top.dima-miroman.chatgpt.site/top';
+const SCORE_URL='https://taigario-baikal-top.dima-miroman.chatgpt.site/league';
 const reward=()=>tallyPoints(f);
 function badge(points){
   return points>=535?'Легенда Байкала':points>=450?'Хозяин тайги':points>=360?'Таёжный следопыт':points>=240?'Начинающий охотник':'Случайный турист'
@@ -3005,7 +3198,7 @@ async function scores(payload){
     const r=await fetch(SCORE_URL,{method:payload?'POST':'GET',body:payload?JSON.stringify(payload):undefined,
       signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
     const data=await r.json();
-    if(!Array.isArray(data.top)&&!data.error)throw new Error();
+    if(!data||typeof data!=='object')throw new Error();
     return data
   }finally{clearTimeout(timer)}
 }
@@ -3038,97 +3231,188 @@ function namePad(input,keys,form){
   input.onclick=()=>{layout(0);dialog.classList.add('typing');keys.hidden=false};
   form.addEventListener('submit',closePad)
 }
-function showBoard(won){
+function finishView(){
   const points=reward(),copy=$('copy');
-  copy.innerHTML=(won?'<div id="greeting">Здесь нет принцессы, но есть вкусная еда!<div id="badge">★ '+badge(points)+' ★</div></div>':'')+
+  copy.innerHTML='<div id="greeting">Здесь нет принцессы, но есть вкусная еда!<div id="badge">★ '+badge(points)+' ★</div></div>'+
     '<div id="resultBody"><div id="totals">ТВОЙ СЧЁТ<strong>'+points+'</strong><div id="items">'+
     '<div><canvas id="berryIcon" width="15" height="16" aria-label="Ягоды"></canvas>'+(f.score-f.pearls)+
     '<canvas id="pearlIcon" width="16" height="16" aria-label="Жемчужины"></canvas>'+f.pearls+'</div>'+
     '<div><canvas id="steakIcon" width="20" height="16" aria-label="Стейки"></canvas>'+f.meat+
     '<canvas id="coneIcon" width="16" height="16" aria-label="Золотые шишки"></canvas>'+f.cones+
     '<canvas id="chestIcon" width="16" height="16" aria-label="Золотые сундуки"></canvas>'+f.chest+'</div>'+
-    '</div>'+(f.bonus?'<div id="comboScore">Комбо ×'+f.best+' &nbsp; +'+f.bonus+'</div>':'')+'</div><div id="ranking" aria-label="Три лучших результата"></div></div>'+
-    '<div id="place" role="status">Загружаю рекорды…</div>'+
-    '<form id="register" hidden><input aria-label="Публичный ник" placeholder="Твой ник" id="nickname" maxlength="12" autocomplete="off" spellcheck="false"><button type="submit">В топ</button></form><div id="keys" hidden></div>';
+    '</div>'+(f.bonus?'<div id="comboScore">Комбо ×'+f.best+' &nbsp; +'+f.bonus+'</div>':'')+'</div><div id="detail"></div></div><div id="place" role="status"></div>';
   Draw.item($('coneIcon').getContext('2d'),8,8,'gold');
   Draw.berry($('berryIcon').getContext('2d'),7,9,0);
   Draw.item($('pearlIcon').getContext('2d'),8,8,'pearl');
   Draw.item($('chestIcon').getContext('2d'),8,8,'chest');
   Actors.steak($('steakIcon').getContext('2d'),10,14,1,0,'idle');
-  const rank=$('ranking'),state=$('place'),form=$('register'),input=$('nickname'),submit=form.querySelector('button');
-  namePad(input,$('keys'),form);
-  let rows=[],sending=false,saved=false;
-  function paintTable(list,active=0){
-    rows=list;rank.replaceChildren();
-    if(won){const title=document.createElement('b');title.textContent='ЛУЧШИЕ ИГРОКИ';rank.append(title)}
-    for(let i=0;i<3;i++){
-      const row=document.createElement('div');
-      if(i+1===active)row.className='mine';
-      const no=document.createElement('i'),label=document.createElement('span'),count=document.createElement('strong');
-      no.textContent=i+1+'.';label.textContent=list[i]?.name||'—';count.textContent=list[i]?.points??'—';
-      row.append(no,label,count);rank.append(row)
-    }
+  const record=journey,entry=leagueRun,place=$('place');
+  const line=(label,amount)=>'<div><span>'+label+'</span><b>'+amount+'</b></div>';
+  $('detail').innerHTML=line('Находки и стейки',points-bonusScore(f))+
+    line('Без урона', '+'+(f.clean*50+f.cleanBoss*75))+line('Тайники '+(f.cones+f.chest)+'/4',f.cones+f.chest===4?'+100':'+0')+
+    line('Время '+clockLabel(f.finishTicks),'+'+f.speedBonus)+line('Погоня '+f.meters+' м','+'+Math.floor(f.meters/10));
+  const prepare=valid=>prepareCard(entry,valid);
+  if(!entry){
+    place.textContent=(f.easy?'Прогулка по тайге':'Тренировка')+' · вне зачёта';prepare(false);return
   }
-  function status(msg,retry){
-    state.textContent=msg;
-    if(retry){
-      const b=document.createElement('button');b.textContent='Обновить';b.onclick=read;state.append(' ',b)
-    }
-  }
-  function offer(){
-    if(!won){status(rows.length?'Ягода или жемчужина +1, стейк от +5, тайник +20':'Пройди игру и задай первый рекорд');return}
-    if(journey&&(journey.ticks>216000||journey.changes.length>12000)){
-      form.hidden=true;status('Прохождение слишком длинное для записи в топ');return
-    }
-    const need=(rows[2]?.points||0)+1;
-    form.hidden=saved||points<need||!journey;
-    if(saved)return;
-    if(points<need)status('Для попадания в тройку нужно '+need+' очк'+(need%100>=11&&need%100<=14?'ов':need%10===1?'о':need%10>1&&need%10<5?'а':'ов'));
-    else status('Ты в тройке! Ник и счёт увидят все игроки')
-  }
-  async function read(){
-    if(sending)return;
-    status('Загружаю рекорды…');
+  async function submit(){
+    $('save').disabled=true;place.textContent='Проверяем результат…';
     try{
-      const data=await scores();
-      if(!rank.isConnected)return;
-      paintTable(data.top);offer()
-    }catch{status('Рекорды недоступны. Проверь связь.',true)}
-  }
-  form.onsubmit=async ev=>{
-    ev.preventDefault();if(sending||saved||!won||!journey)return;
-    const name=input.value.normalize('NFC').trim().replace(/ +/g,' ');
-    if(!/^[a-zа-яё0-9][a-zа-яё0-9 -]{0,11}$/i.test(name)||!/[а-яёa-z]/i.test(name)||/\d{6}/.test(name)){
-      status('Впиши ник с буквами, до 12 знаков');return
+      const data=await scores({action:'finish',ticket:entry.ticket,play:record});
+      if(journey!==record||!place.isConnected)return;
+      if(data.error){
+        place.textContent=({closed:'Месяц завершился. Забег вне зачёта.',duplicate:'Этот забег уже был записан.',run:'Не удалось подтвердить забег. Вне зачёта.'})[data.error]||'Забег не подтверждён. Вне зачёта.';
+        prepare(false);return
+      }
+      if(data.points!==points||data.name!==entry.name||data.ticks!==raceTime(f.finishTicks)||data.meters!==f.meters)throw Error();
+      place.textContent=entry.name+' · '+seasonLabel(entry.season)+' · результат принят';
+      prepare(true);
+      const b=document.createElement('button');b.textContent='Топ-3';b.onclick=()=>window.open(SCORE_URL.replace('/league',''),'_blank','noopener');place.append(b)
+    }catch{
+      if(journey!==record||!place.isConnected)return;
+      place.textContent='Нет связи. Результат пока вне зачёта.';
+      const retry=document.createElement('button');retry.textContent='Повторить';retry.onclick=submit;place.append(retry);prepare(false)
     }
-    if(explicitNickname(name)){status('Выбери ник без мата');return}
-    sending=true;submit.disabled=input.disabled=true;status('Проверяю прохождение…');
+  }
+  submit()
+}
+function seasonLabel(s){return ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][+s.slice(5)-1]+' '+s.slice(0,4)}
+function localSeason(){return new Date(Date.now()+28800000).toISOString().slice(0,7)}
+function deviceId(){
+  let key=localStorage.getItem('taiga-browser');
+  if(!/^[a-f0-9]{32}$/.test(key)){
+    key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    localStorage.setItem('taiga-browser',key)
+  }
+  return key
+}
+function showBoard(won){
+ if(won)return finishView();
+ const copy=$('copy'),go=page=>{isBoard=page;show()};
+ if(isBoard==='modes'){
+  copy.innerHTML='<div class="paths"><section><h3>Прогулка по тайге</h3><p>6 сердец, выше прыжки, медленнее звери. Брёвна держатся 1,2 с. Боссы слабее.</p><button class="option" id="easy">Прогулка</button></section>'+
+    '<section><h3>Дикая тайга</h3><p>4 сердца и быстрые звери. Три старта в лиге в день.</p><button class="option minor" id="training">Тренировка</button><button class="option" id="league">Дикая лига</button></section></div>'+
+    '<div class="rules">Прогулка и тренировка без ограничений, вне зачёта.<br>Продолжай с привала сколько хочешь.</div>'+
+    '<div class="links"><button id="leave">Назад</button><button id="scoreTab">Рекорды</button></div>';
+  $('easy').onclick=()=>start(true);$('training').onclick=()=>start();$('league').onclick=()=>go('signup');$('scoreTab').onclick=()=>go('top');$('leave').onclick=back;
+  return
+ }
+ if(isBoard==='signup'){
+   copy.innerHTML='<div id="greeting">Лучший забег месяца попадает в «Легенды Тайги»</div>'+
+   '<div class="stats">Без урона за уровень <b>+50</b>, за босса <b>+75</b>. Все 4 тайника <b>+100</b>. Скорость до ежа <b>до +300</b>. После ежа беги от омуля! Каждые 10 м дают <b>+1</b>.</div>'+
+   '<div id="place" role="status">Проверяем попытки…</div>'+
+   '<form id="register"><input id="nickname" aria-label="Публичный ник" placeholder="Твой ник" maxlength="12" autocomplete="off" spellcheck="false"><button type="submit" disabled>Старт</button></form><div id="keys" hidden></div>'+
+   '<div class="rules">Ник увидят все. Старт расходует попытку в этом браузере. Финишируй до конца месяца по Иркутску. Сохрани картинку с результатом.</div>'+
+   '<div class="links"><button id="leave">Назад</button><button id="free">Тренировка</button></div>';
+   const place=$('place'),input=$('nickname'),form=$('register'),submit=form.querySelector('button');
+   namePad(input,$('keys'),form);
+   $('leave').onclick=selectMode;$('free').onclick=()=>start();
+   let device;
+   try{device=deviceId();input.value=localStorage.getItem('taiga-alias')||''}
+   catch{place.textContent='Для лиги разреши хранение данных в браузере.';return}
+   scores({action:'left',device}).then(d=>{
+    if(!place.isConnected)return;
+    place.textContent=seasonLabel(d.season)+' · осталось попыток на сегодня '+d.left+'/3';
+    submit.disabled=!d.left
+   }).catch(()=>{place.textContent='Лига недоступна. Можно сыграть в тренировку.'});
+   form.onsubmit=async e=>{
+    e.preventDefault();if(submit.disabled)return;
+    const name=input.value.trim().replace(/ +/g,' ');
+    if(!/^[a-zа-яё0-9][a-zа-яё0-9 -]{0,11}$/i.test(name)||!/[а-яёa-z]/i.test(name)||/\d{6}/.test(name)){place.textContent='Нужен ник с буквами до 12 знаков, без телефона.';return}
+    if(explicitNickname(name)){place.textContent='Выбери ник без мата.';return}
+    bootAudio();submit.disabled=true;place.textContent='Открываем забег…';
     try{
-      const r=await scores({name,points,play:journey});
-      if(!rank.isConnected)return;
-      if(r.top)paintTable(r.top,r.rank);
-      if(r.rank){
-        saved=true;form.hidden=true;status('Твоё место — '+r.rank+'! Рекорд сохранён');playSound('pickup')
-      }else if(r.error==='out'){offer()}
-      else if(r.error==='duplicate'){form.hidden=true;status('Этот результат уже опубликован')}
-      else if(r.error==='run'||r.error==='size'){form.hidden=true;status('Не удалось подтвердить прохождение')}
-      else if(r.error==='profanity')status('Выбери ник без мата')
-      else if(r.error==='nameUsed')status('У этого ника уже есть такой же или лучший счёт')
-      else status('Выбери другой ник')
-    }catch{status('Нет связи. Попробуй отправить ещё раз')}
-    finally{sending=false;submit.disabled=input.disabled=false}
-  };
-  paintTable([]);read();
-  const refresh=setInterval(async()=>{
-    if(!rank.isConnected){clearInterval(refresh);return}
-    if(document.hidden||sending||!$('keys').hidden||(!form.hidden&&input.value))return;
-    try{
-      const r=await scores();
-      if(!rank.isConnected||sending||!r.top||!$('keys').hidden||(!form.hidden&&input.value))return;
-      paintTable(r.top);
-      if(!saved)offer()
-    }catch{}
-  },25000)
+     const entry=await scores({action:'start',device,name});
+     if(!place.isConnected)return;
+     if(!entry.ticket){submit.disabled=entry.error==='limit';place.textContent=submit.disabled?'На сегодня попытки закончились.':'Попробуй другой ник.';return}
+     try{localStorage.setItem('taiga-alias',name)}catch{}
+     start(false,entry)
+    }catch{submit.disabled=false;place.textContent='Нет связи. Перед стартом проверь остаток попыток.'}
+   };return
+ }
+ const legends=isBoard==='legends';
+ copy.innerHTML='<b id="period"></b><div id="rows" role="status">Загружаем…</div><div class="rules">'+
+  (legends?'Победители завершённых месяцев. В кафе покажи сохранённую картинку. Один подарок за месяц, получить его можно один раз.':'Лучший результат каждого браузера. При равном счёте сравниваем время до победы над ежом, затем порядок финиша. Месяц по Иркутску.')+
+  '</div><div class="links"><button id="leave">Назад</button><button id="tab">'+(legends?'Топ-3':'Легенды Тайги')+'</button><button id="goPlay">Играть</button></div>';
+ $('leave').onclick=back;$('tab').onclick=()=>go(legends?'top':'legends');$('goPlay').onclick=selectMode;
+ const rows=$('rows'),period=$('period');
+ scores().then(d=>{
+   if(!rows.isConnected)return;
+   const list=legends?d.legends:d.top;
+   period.textContent=legends?'Победители лиги':seasonLabel(d.season);
+   rows.textContent=list.length?'':legends?'Первое имя появится после завершения месяца':'Здесь пока пусто. Стань первым!';
+   list.forEach((v,i)=>{
+    const row=document.createElement('article');
+    for(const [tag,value] of [['i',legends?v.season.slice(5)+'.'+v.season.slice(0,4):i+1],['span',v.name],['span',clockLabel(v.ticks*1.2)],['b',v.points]]){
+     const el=document.createElement(tag);el.textContent=value;row.append(el)
+    }
+    rows.append(row)
+   })
+ }).catch(()=>{rows.textContent='Нет связи с лигой. Можно играть без сети.'})
+}
+
+;
+function resultCanvas(f,entry,valid){
+ const c=document.createElement('canvas');c.width=1080;c.height=1350;
+ const g=c.getContext('2d'),green='#102c2c',cream='#fff0c7',gold='#ffd068',mint='#99e3bf';
+ g.scale(3,3);g.imageSmoothingEnabled=false;
+ const bar=(x,y,w,h,c)=>Forest.rect(g,c,x,y,w,h);
+ const txt=(s,x,y,size,color=cream,align='center',max=303)=>{
+   g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.font=size+'px Taiga, monospace';g.fillText(s,x,y,max)
+ };
+ bar(0,0,360,450,'#081d24');bar(7,7,346,436,gold);bar(10,10,340,430,green);
+ g.save();g.beginPath();g.rect(13,13,334,208);g.clip();
+ Forest.sky(g,360,270,144,2);Forest.ground(g,0,198,360,72);
+ Runner.omul(g,148,167,1.3,.77);
+ Actors.hero(g,227,174,1,.75,'jump',2);
+ for(let i=0;i<3;i++)Draw.item(g,274+21*i,125+5*i,'berry');
+ g.restore();
+ Draw.plate(g,63,29,234,43,'#0d282be8',4);Draw.text(g,'ТАЙГАРИО',180,39,gold,3);
+ bar(13,219,334,2,gold);
+ txt(valid?'ДИКАЯ ЛИГА  /  '+seasonLabel(f.season).toUpperCase():(f.easy?'ПРОГУЛКА':'ТРЕНИРОВКА')+'  /  ВНЕ ЗАЧЁТА',180,242,12,mint);
+ txt(entry?.name||badge(tallyPoints(f)),180,269,20);
+ const score=tallyPoints(f),unit=score%100>=11&&score%100<=14?'ОЧКОВ':score%10===1?'ОЧКО':[2,3,4].includes(score%10)?'ОЧКА':'ОЧКОВ';
+ txt(score+' '+unit,180,304,29,gold);
+ txt(clockLabel(f.finishTicks)+'   /   ПОГОНЯ '+f.meters+' М',180,336,13);
+ bar(37,355,286,1,'#426861');txt('Я убегал от омуля. А ты?',180,377,14,cream);
+ const logo=$('brand');
+ if(logo?.naturalWidth){
+   const stamp=document.createElement('canvas');stamp.width=318;stamp.height=114;
+   const pen=stamp.getContext('2d');pen.drawImage(logo,0,0,318,114);
+   pen.globalCompositeOperation='source-in';pen.fillStyle=gold;pen.fillRect(0,0,318,114);
+   g.drawImage(stamp,127,392,106,38)
+ }else txt('ТАЙГА   /   ДИКО ВКУСНО',180,410,12,gold);
+ return c
+}
+let cardNo=0;
+function prepareCard(entry,valid){
+ const id=++cardNo,button=$('save');button.disabled=true;
+ const filename='taigario-'+f.season+'-'+reward()+'.png';
+ const c=resultCanvas(f,entry,valid);
+ c.toBlob(blob=>{
+   if(id!==cardNo)return;
+   if(!blob){button.textContent='Не удалось создать PNG';return}
+   button.disabled=false;
+   button.onclick=async()=>{
+     const url=URL.createObjectURL(blob),a=document.createElement('a');
+     a.href=url;a.download=filename;
+     if(!touch&&'download' in a){
+       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+     }else{
+       const modal=document.createElement('div');modal.id='cardPreview';
+       modal.innerHTML='<img alt="Результат Тайгарио"><div><p>Сохрани картинку в фото или скачай файл.</p><button class="option minor">Закрыть</button></div>';
+       modal.querySelector('img').src=url;modal.querySelector('button').onclick=()=>{modal.remove();URL.revokeObjectURL(url)};
+       a.className='option';a.textContent='Скачать PNG';modal.querySelector('p').after(a);
+       $('box').append(modal);
+       if(touch&&window.File&&navigator.canShare){
+         try{
+           const files=[new File([blob],filename,{type:'image/png'})];
+           if(navigator.canShare({files}))await navigator.share({files})
+         }catch{}
+       }
+     }
+   }
+ },'image/png')
 }
 
 buttonArt();resize();show();requestAnimationFrame(frame);
