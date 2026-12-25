@@ -1657,18 +1657,23 @@ jobs:
               throw Error('Unversioned page: /' + route);
           }
           NODE
-      - name: Check out the standalone fishing game
+      - name: Check out the standalone games and Tilda loader
         uses: actions/checkout@v4
         with:
           path: game-source
           sparse-checkout: |
             fishing
+            taigario
             tilda
           persist-credentials: false
       - name: Serve the game at /fishing/
         run: |
           test -s game-source/fishing/index.html
           install -Dm644 game-source/fishing/index.html site/fishing/index.html
+      - name: Serve Taigario at /taigario/
+        run: |
+          test -s game-source/taigario/index.html
+          install -Dm644 game-source/taigario/index.html site/taigario/index.html
       - name: Build the Tilda loader and connect embedded navigation
         run: |
           node --test game-source/tilda/bridge.test.cjs
