@@ -2708,7 +2708,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=14;
+const RULES_VERSION=15;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -2887,6 +2887,8 @@ function clockLabel(ticks){
 ;
 // Shared by the game and the tournament verifier. No wall clock, display size or saved records.
 const Trails=(()=>{
+ // Shared by the cached ledge sprite and the replay simulation (offset, length).
+ const spikes=Array.from({length:6},(_,i)=>[6+13*i,15+i]);
  const entries=[
    {x:2528,y:146,title:'Хрустальная пещера'},
    {x:2382,y:200,title:'Мир-1 · дно Байкала'},
@@ -2963,9 +2965,10 @@ const Trails=(()=>{
    e.wait=near(g,p)&&(g.stage===1?k.down:Math.abs(p.vx)<13)?e.wait+dt:0;
    if(e.wait<.32)return;
    e.opened=true;g.rooms++;g.chain=0;
-   const water=g.stage===1,hut=g.stage===2;
+   const water=g.stage===1,hut=g.stage===2,spiked=!water&&!hut&&g.version>=15;
    const r=g.room={title:e.title,water,hut,age:0,remaining:18,earned:0,x:46,y:water?139:212,
-     vx:0,vy:0,held:k.up,face:1,floor:!water,items:[],perches:[],targets:[],end:hut?1300:water?1650:1560};
+     spiked,safe:spiked?Math.max(0,p.safe,g.shield,g.giant):0,flash:0,
+     vx:0,vy:0,held:k.up,face:1,floor:!water,items:[],perches:[],targets:[],end:hut?1300:water?1650:spiked?1780:1560};
    if(hut){
      for(let i=0;i<10;i++){
        const x=184+105*i;
@@ -2976,7 +2979,7 @@ const Trails=(()=>{
      for(let i=0;i<35;i++)r.items.push({x:132+i*42,y:Math.round(137+54*Math.sin(i*.49))})
    }else{
      for(let i=0;i<12;i++){
-       const x=107+115*i,y=[167,120,158,109][i%4];
+       const x=spiked?134+136*i:107+115*i,y=(spiked?[154,129,150,124]:[167,120,158,109])[i%4];
        r.perches.push([x,y,77]);
        for(let j=0;j<3;j++)r.items.push({x:x+13+j*25,y:y-17-(j===1?8:0)});
        r.items.push({x:x+92,y:193})
@@ -2984,7 +2987,21 @@ const Trails=(()=>{
    }
    sound('unlock')
  }
- function room(g,dt,k,sound,combo,tell){
+ function checkSpikes(r,dt,hurt){
+   r.safe=Math.max(0,r.safe-dt);r.flash=Math.max(0,r.flash-dt);
+   if(r.floor||r.safe>0)return;
+   for(const [x,y,w] of r.perches){
+     // Only the hanging points can hit. A landing on the flat top wins.
+     if(r.x<x-3||r.x>x+w+3||r.y<=y+11||r.y-27>y+25)continue;
+     for(const [offset,height] of spikes){
+       const tip=y+5+height,depth=tip-Math.max(r.y-27,y+11);
+       if(depth<0||Math.abs(r.x-x-offset)>7+Math.min(3,depth*.45))continue;
+       r.hitX=x+offset;r.hitY=tip;r.flash=.38;
+       hurt(0);return
+     }
+   }
+ }
+ function room(g,dt,k,sound,combo,tell,hurt){
    const r=g.room;r.age+=dt;r.remaining=Math.max(0,18-r.age);g.roomTicks++;
    const dx=(k.right?1:0)-(k.left?1:0);
    if(dx)r.face=dx;
@@ -3002,6 +3019,10 @@ const Trails=(()=>{
      }
      if(r.y>=212){r.y=212;r.vy=0;r.floor=true}
      if(r.floor)g.chain=0;
+     if(r.spiked){
+       checkSpikes(r,dt,hurt);
+       if(g.mode!=='playing')return
+     }
      if(r.hut&&r.vy>0&&old<=189&&r.y>=189){
        const a=r.targets.find(a=>!a.dead&&Math.abs(a.x-r.x)<22);
        if(a){
@@ -3020,7 +3041,7 @@ const Trails=(()=>{
      tell('Тайник пройден · +'+r.earned,2);sound('treasure')
    }
  }
- return {setup,environment,bankRise,ice,flows,enter,room,near}
+ return {setup,environment,bankRise,ice,flows,enter,room,near,spikes}
 })();
 
 ;
@@ -3065,6 +3086,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.buuzy=0;g.chebureki=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
   function resume(){
     if(g.mode==='lost'){
+      g.room=null;
       if(g.stage===BOSS)zone(BOSS);
       else {
         if(g.grizzly?.life&&g.grizzly.active){
@@ -3077,12 +3099,12 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }else if(g.mode==='paused')g.mode='playing'
   }
   function hurt(direction,fall=false){
-    const p=g.player;
-    if(g.mode!=='playing'||((p.safe>0||g.shield>0||g.giant>0)&&!fall))return;
+    const p=g.room||g.player;
+    if(g.mode!=='playing'||((p.safe>0||(!g.room&&(g.shield>0||g.giant>0)))&&!fall))return;
     if(g.stage===BOSS)g.hedgehogHit=true;
-    sound('hit');burst(p.x,p.y-15,'hit');
+    sound('hit');if(!g.room)burst(p.x,p.y-15,'hit');
     g.unclean=true;if(g.stage===BOSS||g.grizzly?.active)g.bossHit=true;
-    g.chain=0;g.hearts--;g.shake=.18;
+    g.chain=0;g.hearts--;g.shake=g.room?0:.18;
     // A fatal fall is a single checkpoint return. Never charge for retrying or pausing.
     if(g.version>=9&&(fall||!g.hearts)){
       const cost=g.hearts?(g.easy?2:5):(g.easy?5:10);
@@ -3098,6 +3120,8 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }
     if(fall){
       spawn(g.stops[g.check]);g.player.safe=1.6;
+    }else if(g.room){
+      p.vy=105;p.safe=g.easy?2.45:1.55
     }else{
       p.vx=direction*95;p.vy=g.stage===1?-55:-138;p.floor=false;p.safe=g.easy?2.45:1.55;p.knock=.19
     }
@@ -3543,7 +3567,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
   function step(dt,k){
     if(!['playing','walkout','falling'].includes(g.mode))return;
     g.ticks++;
-    if(g.room){Trails.room(g,dt,k,sound,addCombo,tell);return}
+    if(g.room&&g.mode==='playing'){Trails.room(g,dt,k,sound,addCombo,tell,hurt);return}
     if(g.chase){
       const before=g.chase.prize||0,done=g.chase.step(dt,k,sound);
       g.chasePrize=g.chase.prize||0;g.extras+=g.chasePrize-before;
@@ -3557,7 +3581,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       if(el.type!=='bubble'&&el.type!=='combo')el.vy+=dt*94
     }
     g.fx=g.fx.filter(el=>el.left>0);
-    const p=g.player;
+    const p=g.room||g.player;
     if(g.mode==='falling'){
       g.death+=dt;
       const a=max(0,g.death-.24);
@@ -4222,7 +4246,7 @@ const Draw=(()=>{
       g.globalAlpha=1-f.age/.33;rect(g,water?'#78d2d7':stage===2?'#253157':stage===3?'#d7f0ff':'#ffe6ad',0,0,w,270);g.globalAlpha=1
     }
   }
-  return {title,world,text,plate,berry,item,lodge,spark,confetti,camera}
+  return {title,world,text,plate,heart,berry,item,lodge,spark,confetti,camera}
 })();
 
 ;
@@ -4443,9 +4467,16 @@ const TrailArt=(()=>{
    }
    c.restore()
  }
- function crystal(c,x,y,h,s){
+ function crystal(c,x,y,h,s,danger=false){
    for(let i=0;i<h;i++){
      const a=1+R(min(i*.45,h*.17));
+     if(danger&&i<9){
+       const v=y+s*(h-i);
+       r(c,'#801e45',x-a,v,a*2);
+       r(c,i<6?'#ff5448':'#dd405a',x-a+1,v,Math.max(1,a*2-2));
+       r(c,i<5?'#fff5b9':'#ffb478',x-a+1,v,1);
+       continue
+     }
      r(c,'#163956',x-a,y+s*(h-i),a*2);
      r(c,'#279fc2',x-a+1,y+s*(h-i),a);
      r(c,'#68f3de',x-a+1,y+s*(h-i),1);
@@ -4456,13 +4487,13 @@ const TrailArt=(()=>{
  let cave;
  function prepareCave(finish){
    if(!cave){
-     const far=Forest.surface(1060,212),near=Forest.surface(1300,22);
+     const far=Forest.surface(1140,212),near=Forest.surface(1360,22);
      r(far,'#111737',0,0,far.canvas.width,212);
      near.translate(0,-190);
      cave={far,near,column:-1,step:Forest.surface(77,28),floor:Forest.surface(156,58)};
    }
    const {far,near}=cave;
-   while(cave.column<=14){
+   while(cave.column<=16){
      const i=cave.column++,u=i*84,v=85+R(30*sin(i));
      d(far,'#183561',u,v,58,94);r(far,'#183561',u-44,v,90,160);
      glow(far,u,v+24,82,'#32bccf');
@@ -4478,7 +4509,9 @@ const TrailArt=(()=>{
        const len=tile.canvas.width;
        r(tile,'#0c142e',0,0,len,tile===cave.step?11:58);
        r(tile,'#1a5079',0,1,len,6);r(tile,'#6df5d5',0,0,len,2);
-       for(let j=6;j<len-4;j+=13)crystal(tile,j,5,9+j%12,1)
+       if(tile===cave.step){
+         for(const [j,h] of Trails.spikes)crystal(tile,j,5,h,1,true)
+       }else for(let j=6;j<len-4;j+=13)crystal(tile,j,5,9+j%12,1)
      }
      cave.ready=true
    }
@@ -4559,15 +4592,35 @@ const TrailArt=(()=>{
      if(sin(t*4+it.x)>.62)spark(c,u+4,v-4,2,ivory)
    }
    if(a.water)mir(c,x,y,a.face,t);
-   else Actors.hero(c,x,y,a.face,t,a.floor?(abs(a.vx)>6?'run':'idle'):a.vy<0?'jump':'fall');
+   else if(a.spiked&&(f.mode==='falling'||f.mode==='lost')){
+     if(f.death<1.38){
+       c.save();c.globalAlpha=clamp((1.36-f.death)*3,0,1);
+       Actors.curled(c,x,y,a.face,f.death);c.restore()
+     }
+   }else{
+     c.save();
+     if(a.spiked&&a.safe>0&&F(t*12)%2)c.globalAlpha=.48;
+     Actors.hero(c,x,y,a.face,t,a.floor?(abs(a.vx)>6?'run':'idle'):a.vy<0?'jump':'fall');
+     c.restore()
+   }
+   if(a.flash>0&&f.mode!=='falling'&&f.mode!=='lost'){
+     const u=a.hitX-b,v=a.hitY,k=1-a.flash/.38;
+     for(let i=0;i<6;i++)spark(c,u+R((6+18*k)*cos(i)),v+R((6+12*k)*sin(i)),k<.45?2:1,i%2?gold:'#ff604e');
+     const top=v-38-R(k*14);
+     plate(c,u-15,top,30,14);text(c,'-1',u-5,top+4,ivory);Draw.heart(c,u+3,top+4,true)
+   }
    const exit=a.end-b-35;
    if(exit<w+22){plate(c,exit-21,113,42,18);text(c,'ВЫХОД',exit,118,mint);spark(c,exit,151,5,gold)}
    const u=R(w/2);
    plate(c,u-86,8,172,26);text(c,a.title.toUpperCase(),u,13,ivory);
    r(c,'#30505a',u-77,25,154,3);r(c,a.remaining<4?'#ff6657':mint,u-77,25,154*a.remaining/18,3);
    const x0=8+(f.insets?.left||0);plate(c,x0,8,79,21);text(c,Math.ceil(a.remaining)+' С',x0+19,15,gold);text(c,'+'+a.earned,x0+56,15,mint);
-   if(t<3){
-     const msg=a.water?'ВЕДИ МИР-1 · БЕРИ КРИСТАЛЛЫ':a.hut?'ПРЫГАЙ ПО БЕЛКАМ ДО ×10':'СОБИРАЙ ЗОЛОТО · +3 ЗА ШТУКУ';
+   if(a.spiked){
+     plate(c,x0,32,f.maxHearts*10+10,15);
+     for(let i=0;i<f.maxHearts;i++)Draw.heart(c,x0+6+i*10,37,i<f.hearts)
+   }
+   if(t<(a.spiked?1.55:3)){
+     const msg=a.water?'ВЕДИ МИР-1 · БЕРИ КРИСТАЛЛЫ':a.hut?'ПРЫГАЙ ПО БЕЛКАМ ДО ×10':'БЕРЕГИСЬ ШИПОВ ПОД УСТУПАМИ';
      plate(c,u-94,39,188,16);text(c,msg,u,44,gold)
    }
  }
@@ -5522,7 +5575,7 @@ function show(){
   $('tricks').textContent=isHelp===2?'Правила':'Секреты';
   $('copy').innerHTML=isHelp===2?
     '<div id="guide"><p class="manual">Секретные места · 18 секунд · Основной таймер на паузе</p>'+
-    '<div class="finds"><p><b>Водопад.</b> Остановись на уступе за водой. В пещере собирай кристаллы.</p>'+
+    '<div class="finds"><p><b>Водопад.</b> Остановись на уступе за водой. Под уступами шипы!</p>'+
     '<p><b>Байкал.</b> Зажми ↓ у люка «Мира-1». Управляй аппаратом стрелками.</p>'+
     '<p><b>Ночной лес.</b> Иди за светлячками. Постой у двери избушки. Прыгай по белкам без остановки!</p></div>'+
     '<div class="tactics"><p><b>Золотой гриб</b> превращает тебя в великана на 7 с. Перо совы даёт второй прыжок на 12 с.</p>'+
@@ -5540,7 +5593,7 @@ function show(){
     '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
     '<p><b>Омуль.</b> Перепрыгивай камни и пни, под ветками пробегай.</p></div></div>':
     won||isBoard?'':
-    pause&&f.room?'<p>'+f.room.title+' · '+Math.ceil(f.room.remaining)+' с</p><p>'+(f.room.water?'Плыви за голубыми кристаллами.':f.room.hut?'Прыгни на первую белку и держи вправо.':'Запрыгивай на уступы за кристаллами.')+'</p>':
+    pause&&f.room?'<p>'+f.room.title+' · '+Math.ceil(f.room.remaining)+' с</p><p>'+(f.room.water?'Плыви за голубыми кристаллами.':f.room.hut?'Прыгни на первую белку и держи вправо.':'Беги по полу или прыгай по уступам. Снизу на них шипы!')+'</p>':
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
     pause&&f.chase?'<p>Перепрыгивай пни и камни. Под веткой с красной меткой пробеги без прыжка. Каждые 10 м дают очко.</p>':
@@ -5607,7 +5660,7 @@ const tick=1/120;
 function inputStep(k){
   const oldChase=f.chase,caught=oldChase?.hit;
   // A release and re-press can arrive in the same display frame. Record both edges.
-  if(jumpTap&&(f.chase||f.player).held&&f.stage!==1)recordStep({...k,up:false});
+  if(jumpTap&&(f.chase||f.room||f.player).held&&f.stage!==1)recordStep({...k,up:false});
   else{
     recordStep(jumpTap&&!k.up?{...k,up:true}:k);
     jumpTap=false
