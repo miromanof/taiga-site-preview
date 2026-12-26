@@ -2993,7 +2993,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=20;
+const RULES_VERSION=21;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -3924,7 +3924,13 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       b.fan=phase>0;b.turn++;
       tell(phase===3?'Двойной залп · отойди':b.fan?'Веер · отойди и прыгай':'Перепрыгни иглы',b.clock)
     }
-    function open(){b.pose='dizzy';b.clock=phase===3?2.45:2.65;tell('Прыгай на спину',1.32)}
+    function open(){
+      b.pose='dizzy';
+      // The boss clock advances at 75% speed on a walk. Keep the cue in real seconds.
+      b.openFor=g.version>=21?1.5:phase===3?2.45:2.65;
+      b.clock=b.openFor;
+      tell('Прыгай на спину',b.openFor/g.rate)
+    }
     function roll(attack){
       // Reacquire at takeoff, including the second dash. A successful jump
       // must let the ball pass underneath without turning back in mid-air.
@@ -3977,7 +3983,11 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }else if(b.pose==='repeat'&&b.clock<=0){
       fire();b.pose='recover';b.clock=1.3
     }else if(b.pose==='recover'&&b.clock<=0)open();
-    else if(b.pose==='dizzy'&&b.clock<=0){b.pose='idle';b.clock=.5}
+    else if(b.pose==='dizzy'){
+      // Close before collision checks, even with fractional tick residue.
+      if(g.version>=21){if(b.clock<1e-9)charge()}
+      else if(b.clock<=0){b.pose='idle';b.clock=.5}
+    }
     for(const s of g.bullets){
       s.x+=dt*s.vx;s.y+=dt*s.vy;
       if(abs(s.x-p.x)<10&&s.y>p.y-25&&s.y<p.y-2)hurt(sign(s.vx)||-1)
@@ -4660,8 +4670,12 @@ const Draw=(()=>{
           }
         }
         if(b.pose==='dizzy'){
+          const left=clamp(b.clock/b.openFor,0,1),tint=left<.25?'#ff8b45':amber;
+          plate(g,bx-16,154,33,6,ink,2);
+          rect(g,'#395259',bx-14,156,29,2);
+          rect(g,tint,bx-14,156,max(1,R(29*left)),2);
           const y=R(166+3*sin(t*6));
-          for(let d of [-1,1])line(g,amber,bx+d*5,y,bx,y+5,3)
+          for(let d of [-1,1])line(g,tint,bx+d*5,y,bx,y+5,3)
         }
       }
       for(const s of f.bullets){
@@ -6767,7 +6781,7 @@ function show(){
     '<div class="tactics"><p><b>Комбо.</b> Прыгай со зверя на зверя до ×10. За прыжок от 5 до 50 очков.</p>'+
     '<p><b>Бревно треснуло?</b> Прыгай за 0,5 с. На прогулке есть 1,2 с.</p>'+
     '<p><b>Штрафы.</b> Падение −5, гибель −10. На прогулке −2 и −5. Штрафы не суммируются.</p>'+
-    '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
+    '<p><b>Ёж.</b> Перепрыгни иглы. Ударь сверху, пока видна стрелка.</p>'+
     '<p><b>Омуль.</b> С 2× чередуй касания и удержания. Под ветками беги.</p></div></div>':
     won||isBoard?'':
     pause&&gulp?'<p>Омуль догнал «Мир-1».</p>':
