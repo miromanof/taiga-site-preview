@@ -59,6 +59,8 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #items>div{display:flex;justify-content:center;align-items:center;gap:.28em}
 #items canvas{height:1.65em;width:auto}
 #items canvas:nth-of-type(n+2){margin-left:.28em}
+#items>div:first-child{font-size:.98em;gap:.23em}
+#items>div:first-child canvas:nth-of-type(n+2){margin-left:.5em}
 #ranking{min-width:0}
 #ranking>div{display:grid;align-items:center;grid-template-columns:1.8em 1fr 3em;gap:.25em;padding-top:.36em;text-align:left;white-space:nowrap}
 #ranking>div i{font-style:normal;text-align:center;color:#ffcb54}
@@ -103,6 +105,7 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #guide,#guide *{touch-action:pan-y}
 #copy .deduction,#copy .deduction b{color:#ff9987}
 .guideRow{display:flex;align-items:center;gap:.65em;color:#a6f3d9;margin:.2em 0}
+.guideRow #helpPoint{width:5.2em}
 .guideRow #helpAir{width:1.6em;margin:0 .9em}
 .guideRow canvas{height:1.6em;width:3.4em;flex:none}
 .win #dialog:not(.standings){padding:.77em 1.16em}
@@ -2423,7 +2426,7 @@ const Wild=(()=>{
 
 ;
 // Distances in world pixels. Every high bridge can be reached with a running jump.
-const stages=['Тайга','Байкал','Ночной лес','Снежный перевал','Ёж'];
+const stages=['Тайга','Байкал','Ночной лес','Зимние Саяны','Ёж'];
 const BOSS=4;
 // Map IDs identify scenery, music and physics. The route sets the displayed order.
 const STAGE_ORDER=[0,1,3,2,BOSS];
@@ -2466,7 +2469,7 @@ const Routes=(()=>{
   reefs.push(...deep);
   function init(g,stage){
     const row=(x,y,n=4,d=22)=>{
-      for(let j=0;j<n;j++)g.loot.push({x:x+j*d,y:y-9*Math.sin(Math.PI*j/(n-1)),item:stage===1?'golomyanka':'berry'})
+      for(let j=0;j<n;j++)g.loot.push({x:x+j*d,y:y-9*Math.sin(Math.PI*j/(n-1)),item:stage===1?'golomyanka':stage===3&&g.version>=11?'buuza':'berry'})
     };
     g.traps=[];g.sentries=[];g.shots=[];g.grizzly=null;
     g.chain=0;g.shield=0;g.secret=null;
@@ -2567,20 +2570,51 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=10;
+const RULES_VERSION=11;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
   function roll(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-  const a={age:0,distance:0,velocity:0,hero:classic?159:174,y:218,vy:0,held:false,buffer:0,hit:0,obstacles:[],next:530,flash:0,landed:0};
+  const a={age:0,distance:0,velocity:0,hero:classic?159:174,y:218,vy:0,held:false,buffer:0,hit:0,obstacles:[],passedBoughs:[],next:530,flash:0,landed:0};
   const initial=easy?128:156,top=easy?248:348,accel=easy?2.4:4.8;
   // Plan spacing at the projected speed on arrival. The same course fits every phone.
   let groups=0,untilBranch=easy?5:4;
+  // At terminal speed build the course around a 0.75 s flight. A long row
+  // needs a late takeoff, a short row with a low bough needs an early one.
+  // Distances are in world pixels and never depend on viewport width.
+  let sprint=0,lead=.27;
+  function sprintGroup(ground){
+    const pressure=Math.min(1,sprint/22);
+    const launch=a.next-top*lead;
+    const wide=lead<.23,early=lead>.30;
+    ground(a.next,wide?0:early?2:1);
+    if(wide){
+      ground(a.next+46,Math.floor(roll()*3));
+      ground(a.next+92+Math.floor(roll()*8),roll()<.5?0:1)
+    }else if(!early||roll()<.62)ground(a.next+36,early?0:2);
+
+    // Low branches cross during the landing. Sometimes the player must
+    // stay on the ground through a second branch, sometimes jump again immediately.
+    const overhead=early||roll()<.61+.24*pressure;
+    const nextLead=[.19,.27,.335][Math.floor(roll()*3)];
+    let interval;
+    if(overhead){
+      const offset=.81-.044*pressure+roll()*.025;
+      const branch=at=>a.obstacles.push({x:Math.round(launch+top*at),w:32,h:180,type:3});
+      branch(offset);
+      const extra=roll()<.13+.14*pressure ? .32+roll()*.17 : 0;
+      if(extra)branch(offset+extra);
+      interval=offset+extra+.196-.058*pressure+roll()*.035
+    }else interval=.845-.065*pressure+roll()*.065;
+    a.next=Math.round(launch+top*(interval+nextLead));
+    lead=nextLead;sprint++
+  }
   function nextGroup(){
     const speed=Math.min(top,Math.sqrt(initial*initial+2*accel*(a.next-a.hero)));
     const effort=(speed-initial)/(top-initial);
-    const type=Math.floor(roll()*3);
     const ground=(x,k)=>a.obstacles.push({x,w:[25,30,20][k],h:[20,24,29][k],type:k});
+    if(version>=11&&!easy&&speed===top){sprintGroup(ground);return}
+    const type=Math.floor(roll()*3);
     ground(a.next,type);
     const pair=effort>.32&&roll()<(easy?.27:.65)*effort;
     if(pair)ground(a.next+36,type===0?2:0);
@@ -2650,7 +2684,12 @@ function createChase(season,easy,version=RULES_VERSION){
           a.hit=dt;a.caughtY=a.y;a.y=218;sound('thud');break
         }
       }
-      if(x+o.w< -25)a.obstacles.shift()
+      // Passed branches remain scenery until their outer needles clear the left edge.
+      if(x+o.w< -25){
+        a.obstacles.shift();
+        if(o.type===3)a.passedBoughs.push(o)
+      }
+      while(a.passedBoughs.length&&a.passedBoughs[0].x-a.distance< -80)a.passedBoughs.shift()
     }else if(x+o.w< -25)a.obstacles.shift();
     else if(x<6&&x+o.w> -6&&a.y>218-o.h+3){
       a.hit=dt;a.caughtY=a.y;a.y=218;sound('thud')
@@ -2712,7 +2751,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
   }
   function start(easy=false,season='2026-12'){
     Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
-    g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
+    g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.buuzy=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
   function resume(){
     if(g.mode==='lost'){
       if(g.stage===BOSS)zone(BOSS);
@@ -3148,12 +3187,13 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
         if(!l.taken&&abs(l.x-p.x)<14&&abs(l.y-p.y+(g.stage===1?10:17))<19){
           const heal=l.item==='nut'||l.item==='life';
           if(g.legacy&&heal&&g.hearts===g.maxHearts)continue;
-          const point=l.item==='berry'||l.item==='golomyanka';
+          const point=l.item==='berry'||l.item==='golomyanka'||l.item==='buuza';
           l.taken=true;burst(l.x,l.y,l.item==='golomyanka'?'bubble':'gold',point?5:16);
           if(point)sound(l.item==='golomyanka'?'fishPoint':'pickup');
           else sound(l.item==='gold'||l.item==='chest'?'treasure':heal?'heal':'protect');
           if(point){
             if(l.item==='golomyanka')g.golomyankas++;
+            if(l.item==='buuza')g.buuzy++;
             if(++g.score%8===0&&g.hearts<g.maxHearts){g.hearts++;tell('+1 сердце',1)}
           }else if(l.item==='gold'){g.cones++;tell('Золотая шишка +20',1.65)}
           else if(l.item==='chest'){g.chest++;tell('Золотой сундук +20',1.65)}
@@ -3309,6 +3349,21 @@ const Draw=(()=>{
     }
   }
   const sprites={
+    buuza:[
+      '.....#####.....',
+      '....#QQWWQ#....',
+      '...#WQC3#QQ#...',
+      '..#QWEQQQEWQ#..',
+      '.#WWAQWEWQAQQ#.',
+      '.#QEWQWAWQEAQ#.',
+      '#WEQWEQEWQWEEA#',
+      '#WQQWQQEQQWQEA#',
+      '#QQEQQWQQQQEEA#',
+      '.#QQWWQQQQEAA#.',
+      '..#EEQQEEEAA#..',
+      '...##AAAAA##...',
+      '.....#####.....'
+    ],
     golomyanka:[
       '.......##......',
       '....###WL#...##',
@@ -3394,11 +3449,20 @@ const Draw=(()=>{
       '.........###...','.......##GG#...','......#Gg##....','.....#4##......','....#6665#.....','...#687655#....','..#6856644#....','..#78655443#...','..#76555443#...','..#65554443#...','..#65444433#...','...#544433#....','....#3333#.....','.....####......']
   };
   const pigment={'#':'#182130',3:'#8f371d',4:'#b85a24',5:'#df8120',6:'#ffbd2b',7:'#ffe25a',8:'#fff4ad',W:'#ffffff',R:'#b51b37',B:'#ff4737',G:'#9fe449',g:'#4b8e3c',
-    Q:'#fff2d6',P:'#ffccda',L:'#c496de',J:'#866bc1',T:'#74ffe5',U:'#20bbbf',D:'#14628a'};
+    E:'#efbf7b',A:'#bc723b',C:'#723521',Q:'#fff2d6',P:'#ffccda',L:'#c496de',J:'#866bc1',T:'#74ffe5',U:'#20bbbf',D:'#14628a'};
   function item(g,x,y,kind,t=0){
     x=R(x);y=R(y);
     if(kind==='berry')return berry(g,x,y,t);
-    if(kind==='golomyanka'){
+    if(kind==='buuza'){
+      if(t){
+        disk(g,'#ffb13c38',x,y,10,8);
+        for(let i=0;i<2;i++){
+          const age=(t*1.25+i*.5+x*.001)%1;
+          const dx=R(1.3*sin(6*age+i*3));
+          rect(g,age<.56?'#fff9e6d9':'#fffcf67a',x+dx,y-7-R(age*5),1,2)
+        }
+      }
+    }else if(kind==='golomyanka'){
       const flick=t?R(sin(10*t+x*.12)):0;
       if(t){
         disk(g,'#78fff520',x,y,9,6);
@@ -3511,7 +3575,7 @@ const Draw=(()=>{
   function hud(g,w,f){
     plate(g,7,8,135,21);
     for(let j=0;j<f.maxHearts;j++)heart(g,12+j*(f.easy?8:11),15,j<f.hearts);
-    item(g,66,18,f.stage===1?'golomyanka':'berry');text(g,String(f.score).padStart(2,'0'),76,15,light,1,false);
+    item(g,66,18,f.stage===1?'golomyanka':f.stage===3?'buuza':'berry');text(g,String(f.score).padStart(2,'0'),76,15,light,1,false);
     Actors.steak(g,110,24,1,f.time,'idle');text(g,String(f.meat),124,15,light,1,false);
     // The top row still counts pickups, including the eighth pickup that heals.
     const score=tallyPoints(f),penalty=f.lastPenalty&&f.time<f.penaltyUntil;
@@ -3557,7 +3621,7 @@ const Draw=(()=>{
       }
       text(g,Math.ceil(f.air)+' С',x+width-16,37,col)
     }
-    const intro=['Прыгай на зверей сверху','Лови голомянок · бери жёлтые баллоны','Берегись сов · прыгай по брёвнам','На льду скользко · смотри вверх'][f.stage];
+    const intro=['Прыгай на зверей сверху','Лови голомянок · бери жёлтые баллоны','Берегись сов · прыгай по брёвнам','Собирай буузы · берегись льда'][f.stage];
     const line=f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
     if(line){const size=line.length*6+18,top=f.stage===1?(size<=w-291?238:53):38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
   }
@@ -3867,7 +3931,8 @@ const Runner=(()=>{
   if(a.hit)return OmulEscape.draw(g,w,f);
   Forest.sky(g,w,270,b,t);
   for(let x=-(b%480);x<w;x+=480)Forest.ground(g,x,218,480,52);
-  for(const o of a.obstacles)if(o.x-b<w+52)obstacle(g,o.x-b,o);
+  for(const o of a.passedBoughs)obstacle(g,o.x-b,o);
+  for(const o of a.obstacles)if(o.x-b<w+60)obstacle(g,o.x-b,o);
   const x=134+5*Math.sin(t*4),y=190-a.landed*24;
   d(g,'#0c1a21aa',R(x-51),218,43,3);
   // Two small white puffs at ground contact only, clear of the tail.
@@ -4213,6 +4278,7 @@ const OmulEscape=(()=>{
    Forest.sky(g,w,270,b+pan,a.age);
    for(let x=-((b+pan)%480);x<w;x+=480)Forest.ground(g,x,218,480,52);
    g.save();g.translate(-pan,0);
+   for(const o of a.passedBoughs)Runner.obstacle(g,o.x-b,o);
    // Keep the obstacle the hero tripped over. The next hurdle is a barricade.
    for(const o of a.obstacles){
      const x=o.x-b;
@@ -4543,10 +4609,10 @@ function show(){
   const c=panel($('dialogTitle'),caption.length*6,7);
   text(c,caption,0,0,'#ffcf6a',1,false);
   const manual=touch?'Беги кнопками ← → и прыгай кнопкой ↑. В воде плыви вверх и вниз кнопками ↑ ↓.':'Беги стрелками ← → и прыгай пробелом. В воде используй ↑ и ↓.';
-  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Перепрыгивай с треснувших брёвен за '+(f.easy?'1,2':'0,5')+' секунды.','Лёд трескается! Уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
+  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Перепрыгивай с треснувших брёвен за '+(f.easy?'1,2':'0,5')+' секунды.','Собирай буузы, уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
   $('copy').innerHTML=isHelp?
     '<div id="guide"><p>'+manual+'</p><p><b>Комбо.</b> Прыгай со зверя на зверя, в том числе на белок и пикирующих сов. За серию получишь 5, 10 и 15 очков.</p>'+
-    '<div class="guideRow"><canvas id="helpPoint"></canvas>Ягоды и голомянки дают по 1 очку. Каждая восьмая лечит</div>'+
+    '<div class="guideRow"><canvas id="helpPoint"></canvas>Ягоды, голомянки и буузы дают по 1 очку. Каждая восьмая лечит</div>'+
     '<div class="guideRow"><canvas id="helpAir"></canvas>Баллон пополняет воздух. Без него теряешь сердца</div>'+
     '<div class="guideRow"><canvas id="helpCap"></canvas>Мухомор и ракушка дают защиту на 5 секунд</div>'+
     '<div class="guideRow"><canvas id="helpNut"></canvas>Орех и сердце лечат. При полном здоровье дают 5 очков</div>'+
@@ -4567,8 +4633,9 @@ function show(){
   $('menu').hidden=!won;$('other').hidden=won;
   $('other').textContent=isHelp||isBoard?'Назад':'На заставку';
   if(isHelp)for(const [id,land,water] of [['Point','berry','golomyanka'],['Air',null,'tank'],['Cap','cap','shell'],['Nut','nut','life'],['Gold','gold','chest']]){
-    const el=$('help'+id);el.width=land?34:16;el.height=16;
-    const c=el.getContext('2d');if(land)Draw.item(c,8,8,land);Draw.item(c,land?26:8,8,water)
+    const el=$('help'+id);el.width=id==='Point'?52:land?34:16;el.height=16;
+    const c=el.getContext('2d');if(land)Draw.item(c,8,8,land);Draw.item(c,land?26:8,8,water);
+    if(id==='Point')Draw.item(c,44,9,'buuza')
   }
   if(won||isBoard)showBoard(won);
   if(!touch&&!isBoard)$(won?'nickname':'primary').focus({preventScroll:true})
@@ -4810,8 +4877,9 @@ function finishView(){
   const points=reward(),copy=$('copy');
   copy.innerHTML='<div id="greeting">Здесь нет принцессы, но есть вкусная еда!<div id="badge">★ '+badge(points)+' ★</div></div>'+
     '<div id="resultBody"><div id="totals">ТВОЙ СЧЁТ<strong>'+points+'</strong><div id="items">'+
-    '<div><canvas id="berryIcon" width="15" height="16" aria-label="Ягоды"></canvas>'+(f.score-f.golomyankas)+
-    '<canvas id="fishIcon" width="16" height="16" aria-label="Голомянки"></canvas>'+f.golomyankas+'</div>'+
+    '<div><canvas id="berryIcon" width="15" height="16" aria-label="Ягоды"></canvas>'+(f.score-f.golomyankas-(f.buuzy||0))+
+    '<canvas id="fishIcon" width="16" height="16" aria-label="Голомянки"></canvas>'+f.golomyankas+
+    '<canvas id="buuzaIcon" width="16" height="16" aria-label="Буузы"></canvas>'+(f.buuzy||0)+'</div>'+
     '<div><canvas id="steakIcon" width="20" height="16" aria-label="Стейки"></canvas>'+f.meat+
     '<canvas id="coneIcon" width="16" height="16" aria-label="Золотые шишки"></canvas>'+f.cones+
     '<canvas id="chestIcon" width="16" height="16" aria-label="Золотые сундуки"></canvas>'+f.chest+'</div>'+
@@ -4821,6 +4889,7 @@ function finishView(){
     '<button type="submit">'+(leagueRun?'Записать в лигу':'Сохранить PNG')+'</button></form><div id="keys" hidden></div><div id="place" role="status"></div>';
   Draw.item($('coneIcon').getContext('2d'),8,8,'gold');
   Draw.berry($('berryIcon').getContext('2d'),7,9,0);
+  Draw.item($('buuzaIcon').getContext('2d'),8,9,'buuza');
   Draw.item($('fishIcon').getContext('2d'),8,8,'golomyanka');
   Draw.item($('chestIcon').getContext('2d'),8,8,'chest');
   Actors.steak($('steakIcon').getContext('2d'),10,14,1,0,'idle');
