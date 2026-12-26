@@ -106,6 +106,9 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #jump::before{content:"";position:absolute;inset:calc(-9 * var(--u)) calc(-7 * var(--u)) calc(-3 * var(--u)) calc(-10 * var(--u))}
 #swimStick{position:absolute;left:calc(var(--safe-left) + 15 * var(--u));bottom:calc(var(--safe-bottom) + 10 * var(--u));width:clamp(94px,85 * var(--u),156px);height:auto;touch-action:none;cursor:grab}
 #swimStick:active{cursor:grabbing}
+#shutter{position:absolute;right:calc(var(--safe-right) + 10 * var(--u));bottom:calc(var(--safe-bottom) + 7 * var(--u));width:clamp(84px,74 * var(--u),153px);touch-action:none}
+#shutter canvas{width:100%;height:auto;pointer-events:none}
+#shutter:disabled{opacity:.63;filter:none}
 #announcer,h1{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden;white-space:nowrap;margin:0}
 #dialog.instructions{--u:var(--guide-u);font-size:calc(9.4 * var(--u));width:49em;padding:1em 1.25em}
 .instructions #dialogTitle{margin:.1em auto .6em}
@@ -137,9 +140,10 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 .rules{font-size:.92em;line-height:1.55}
 .links button,.result #actions>*{font-size:.94em;padding:.6em .84em}
 .links{display:flex;justify-content:center;align-items:center;gap:1em;margin-top:1.1em}
-.honors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;margin:.9em 0}
-.honors>div{display:flex;align-items:center;text-align:left;gap:.77em;padding:.6em;border:2px solid #37544e;background:#0a2328;font-size:.84em;line-height:1.4;color:#b1ccbf}
+.honors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42em;margin:.6em 0}
+.honors>div{display:flex;align-items:center;text-align:left;gap:.68em;padding:.38em .6em;border:2px solid #37544e;background:#0a2328;font-size:.84em;line-height:1.32;color:#b1ccbf}
 .honors b{font-size:1.14em;color:#e3e3ce}
+.honors>div:last-child{grid-column:1/-1}
 .honors canvas{width:2.05em;flex:none;image-rendering:pixelated;filter:grayscale(1);opacity:.5}
 .honors .lit{border-color:#ca9b4d;color:#dcffdf}.lit canvas{opacity:1;filter:none}.lit b{color:#ffd06c}
 #dialog.top .links,#dialog.legends .links{gap:.52em;font-size:.9em}
@@ -786,6 +790,7 @@ const Draw=(()=>{
   const ink='#10252b',ivory='#fff4c9',amber='#ffce55',light='#fefff0';
   // Five by seven lettering, including Cyrillic and numerals.
   const abc={
+    '?':[14,17,1,2,4,0,4],
     А:[14,17,17,31,17,17,17],Б:[31,16,16,30,17,17,30],В:[30,17,17,30,17,17,30],Г:[31,16,16,16,16,16,16],
     Д:[14,10,10,10,10,31,17],Е:[31,16,16,30,16,16,31],Ё:[10,31,16,30,16,16,31],Ж:[21,21,21,14,21,21,21],
     З:[14,17,1,6,1,17,14],И:[17,17,19,21,25,17,17],Й:[10,4,17,19,21,25,17],К:[17,18,20,24,20,18,17],
@@ -964,6 +969,7 @@ opening(start);
 <button id="pause" aria-label="Пауза" hidden><canvas></canvas></button>
 </nav>
 <canvas id="swimStick" width="85" height="85" aria-label="Джойстик. Веди пальцем в сторону движения." hidden></canvas>
+<button id="shutter" aria-label="Сфотографировать омуля" aria-keyshortcuts="Space" hidden><canvas width="74" height="54"></canvas></button>
 <div id="pad" aria-label="Кнопки управления" hidden>
 <div><button data-key="left" aria-label="Влево"><canvas></canvas></button><button data-key="right" aria-label="Вправо"><canvas></canvas></button></div>
 <div><button id="jump" data-key="up" aria-label="Прыжок"><canvas></canvas></button></div>
@@ -2247,12 +2253,17 @@ const Lake = (() => {
     }
     return g.canvas;
   }
-  function rock(g,x,y,w,h,down,t) {
+  function rock(g,x,y,w,h,down,t,shelf=false) {
     w=R(w); h=R(h);
-    const k=(down?'D':'U')+w+'/'+h;
+    const k=(shelf?'S':down?'D':'U')+w+'/'+h;
     if(!crags.has(k)) {
-      if(crags.size>=40)crags.delete(crags.keys().next().value);
-      crags.set(k,outcrop(w,h,down));
+      if(crags.size>=56)crags.delete(crags.keys().next().value);
+      if(shelf){
+        const c=layer(w+14,h+24),mid=12+F(h/2);
+        c.drawImage(outcrop(w,h,false),0,0,w+14,mid,0,0,w+14,mid);
+        c.drawImage(outcrop(w,h,true),0,mid,w+14,h+24-mid,0,mid,w+14,h+24-mid);
+        crags.set(k,c.canvas)
+      }else crags.set(k,outcrop(w,h,down));
     }
     g.drawImage(crags.get(k),R(x)-7,R(y)-12);
   }
@@ -2807,6 +2818,57 @@ const Routes=(()=>{
   }
   const deep=[[3678,0,72,133],[3900,126,69,137],[4127,0,74,134],[4343,135,80,125],[4560,0,61,141],[4764,123,62,134],[4994,0,75,134],[5201,120,67,140],[5411,0,79,141],[5628,133,72,128],[5839,0,63,151],[6057,117,63,140],[6264,0,63,143],[6469,121,68,142],[6680,0,62,151],[6895,113,63,141],[7107,0,66,139]];
   reefs.push(...deep);
+  // The gates lead into open water before each fork. No checkpoint is inside a
+  // decision, so either branch can be taken after a respawn.
+  function straits(g,row){
+    g.end=7360;g.plats=[];
+    const roof=(x,w,y)=>g.plats.push([x,0,w,y]);
+    const bed=(x,w,y)=>g.plats.push([x,y,w,270-y]);
+    const shelf=(x,w,y,b)=>g.plats.push(Object.assign([x,y,w,b-y],{shelf:true}));
+    bed(280,75,170);roof(515,66,100);bed(723,66,133);
+    // Two galleries, then a short grotto with a recess in the floor.
+    shelf(934,277,113,166);bed(1010,118,216);
+    roof(1390,326,96);bed(1370,103,170);bed(1648,95,170);
+    roof(1860,164,151);roof(2024,65,123);bed(2182,70,153);
+    // Clear pocket for the MIR hatch below the lip.
+    roof(2309,130,113);shelf(2575,300,115,157);roof(2663,117,69);
+    bed(2525,188,205);bed(3014,102,124);roof(3250,121,143);
+    // Rising channel. The openings overlap so the turn is possible at speed.
+    roof(3520,132,108);bed(3520,193,177);
+    roof(3652,132,83);bed(3713,140,151);
+    roof(3784,139,62);bed(3853,106,129);
+    // Two skylights connect the treasure trench and the shallow bypass.
+    shelf(4115,131,117,173);shelf(4338,226,106,162);bed(4159,77,222);
+    roof(4240,194,61);roof(4690,126,133);bed(4944,98,125);
+    shelf(5155,177,106,146);shelf(5332,173,124,170);
+    roof(5374,115,68);bed(5116,172,198);
+    // A deep descent, an offset slot and a final pair of split ledges.
+    roof(5755,95,111);roof(5850,170,155);bed(5780,144,218);
+    bed(6144,151,154);roof(6155,220,89);bed(6295,98,184);
+    shelf(6485,116,122,170);shelf(6680,186,103,150);
+    bed(6680,113,202);roof(6990,132,149);bed(7240,86,154);
+    g.stops=[[49,124],[406,156],[864,128],[1280,145],[1780,143],[2135,130],[2476,118],
+      [2952,119],[3177,135],[3444,161],[4004,108],[4618,156],[5090,126],[5588,158],
+      [6070,153],[6435,137],[6930,148],[7183,138]].map(([x,y])=>({x,y}));
+    g.airMax=g.easy?20:13;
+    for(const [x,y] of [[570,139],[1296,128],[1950,187],[2495,137],[3175,130],
+      [3994,98],[4649,153],[5585,133],[6058,168],[6425,127],[7060,185]])
+      g.loot.push({x,y,item:'tank'});
+    // Keep the 136 fish of the previous course. Deeper detours pay better.
+    for(const [x,y,n=4] of [[122,143],[270,121],[457,178],[676,80],[938,86,3],[971,194,5],
+      [1137,195],[1388,138],[1630,141],[1835,190],[2170,94],[2317,156],
+      [2587,88,3],[2610,182,5],[2776,194],[3006,89],[3246,182],[3533,148],[3694,128],[3830,98],
+      [4110,85,3],[4142,201,5],[4352,86],[4378,193],[4695,176],[4960,90],
+      [5157,83,3],[5182,174,5],[5372,198],[5814,192],[6167,125],[6483,89],[6702,176],[6994,189]])row(x,y,n);
+    for(const [i,[x,y]] of [[238,83],[442,155],[654,205],[859,182],[1099,78],
+      [1217,199],[1341,72],[1530,183],[1781,85],[2138,202],[2282,72],[2491,62],
+      [2816,87],[2940,190],[3187,73],[3434,75],[3500,198],[4057,191],
+      [4292,130],[4512,78],[4619,95],[4870,158],[5080,203],[5134,174],[5462,198],
+      [5678,87],[5740,118],[6090,78],[6423,199],[6570,76],[6834,184],[7158,73]].entries())
+      g.creatures.push({x,y,home:x,base:y,kind:i%2?'pike':'omul',face:-1,wind:0,attack:0,cool:0});
+    for(const [x,y] of [[1480,132],[2840,196],[3560,144],[4550,191],[5622,70],[6063,102],[6560,200],[7240,88]])
+      g.sentries.push({x,y,base:y,kind:'fish',cool:0,wind:0,volley:0});
+  }
   function init(g,stage){
     const row=(x,y,n=4,d=22)=>{
       for(let j=0;j<n;j++)g.loot.push({x:x+j*d,y:y-9*Math.sin(Math.PI*j/(n-1)),item:foodByStage[stage]})
@@ -2816,7 +2878,7 @@ const Routes=(()=>{
     // One hidden treasure per map, plus two shields and healing pickups.
     const treasures=[
       [[2944,83],[836,191],[2588,179],[4776,181],[6126,187]],
-      [[4488,207],[1578,148],[3131,91],[4792,78],[6777,187]],
+      [[4488,207],[1578,148],[3131,91],[4792,g.version>=16?184:78],[6777,187]],
       [[1910,g.version>=10?76:88],[986,194],[2596,131],[5171,190],[6861,177]],
       [[2170,74],[1268,135],[3160,166],[4579,182],[6472,155],[8056,193]]
     ];
@@ -2827,6 +2889,8 @@ const Routes=(()=>{
       g.end=Math.max(g.width,480);g.plats=[[0,220,g.end]];
       g.stops=[{x:44,y:220}];
       g.boss={x:g.end*.63,y:220,home:g.end*.63,face:-1,life:g.easy?5:10,clock:.56,pose:'idle',guard:0,turn:0,fan:false,roll:0,hitSide:1};
+    }else if(stage===1&&g.version>=16){
+      straits(g,row);
     }else if(stage===1){
       g.end=7360;g.plats=reefs;
       g.stops=[[49,124],[406,156],[864,156],[1282,144],[1765,126],[2160,116],[2625,121],[3094,136],[3516,103]].map(([x,y])=>({x,y}));
@@ -2914,7 +2978,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=15;
+const RULES_VERSION=16;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -3207,8 +3271,40 @@ const Trails=(()=>{
      }
    }
  }
+ // The sight tracks the fish horizontally. Depth is controlled by the pilot.
+ // All timing, including camera cooldown, is in simulation ticks for the league.
+ function encounter(g,r,k,sound){
+   const a=r.hunt;
+   a.tick++;a.flash=Math.max(0,a.flash-1);
+   if(a.outcome){
+     if(++a.exit===(a.outcome==='photo'?395:200)){
+       r.hunt=null;r.vy=0;r.vx=0
+     }
+     return
+   }
+   r.vy=toward(r.vy,k.up?-112:k.down?112:0,550/120);
+   r.y=clamp(r.y+r.vy/120,69,211);
+   a.cool=Math.max(0,a.cool-1);
+   if(a.tick===156)sound('shadow');
+   if(a.tick===252)sound('rise');
+   // Judge the frame the pilot saw, before advancing the target.
+   if(k.photo&&a.ready&&!a.cool){
+     a.flash=22;a.cool=240;sound('shutter');
+     if(a.locked){
+       a.outcome='photo';a.captureY=Math.round(r.y);g.photo=true;r.earned+=50;g.extras+=50;
+       return
+     }
+   }
+   const t=Math.max(0,a.tick-324)/120;
+   a.eye=Math.round(134+41*Math.sin(t*(g.easy?.88:1.28)-1.13)+8*Math.sin(t*2.4));
+   a.ready=a.tick>=324;
+   a.locked=a.ready&&Math.abs(Math.round(r.y)-a.eye)<=a.radius;
+   if(a.tick>=a.limit){a.outcome='miss';sound('wash')}
+ }
  function room(g,dt,k,sound,combo,tell,hurt){
-   const r=g.room;r.age+=dt;r.remaining=Math.max(0,18-r.age);g.roomTicks++;
+   const r=g.room;g.roomTicks++;
+   if(r.hunt)return encounter(g,r,k,sound);
+   r.age+=dt;r.remaining=Math.max(0,18-r.age);
    const dx=(k.right?1:0)-(k.left?1:0);
    if(dx)r.face=dx;
    const old=r.y;
@@ -3240,6 +3336,11 @@ const Trails=(()=>{
    if(r.pop>0)r.pop-=dt;
    for(const l of r.items)if(!l.taken&&Math.abs(l.x-r.x)<(r.water?25:14)&&Math.abs(l.y-r.y+(r.water?0:15))<(r.water?24:20)){
      l.taken=true;r.earned+=3;g.extras+=3;sound('pickup')
+   }
+   if(r.water&&g.version>=16&&!g.omulSeen&&(r.x>=820||r.age>=11)){
+     g.omulSeen=true;r.face=1;r.vx=0;
+     r.hunt={tick:0,exit:0,eye:97,radius:g.easy?22:15,limit:324+(g.easy?14:10)*120,flash:0,cool:0};
+     sound('scatter')
    }
    if(r.remaining<=0||r.x>=r.end-27){
      g.room=null;g.chain=0;g.player.held=!!k.up;g.player.safe=Math.max(1.6,g.player.safe);
@@ -3287,7 +3388,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     if(stage===BOSS)tell('Дождись стрелки над ежом',3)
   }
   function start(easy=false,season='2026-12'){
-    Object.assign(g,{rooms:0,chasePrize:0,roomTicks:0,extras:0,returns:0,deaths:0,buuzaTotal:0,hedgehogHit:false});
+    Object.assign(g,{rooms:0,chasePrize:0,roomTicks:0,extras:0,returns:0,deaths:0,buuzaTotal:0,hedgehogHit:false,omulSeen:false,photo:false});
     Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
     g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.buuzy=0;g.chebureki=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
   function resume(){
@@ -3383,6 +3484,9 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       }
     }
   }
+  function inReef(x,y){
+    return g.plats.some(([l,t,w,h])=>x>=l&&x<=l+w&&y>=t&&y<=t+h)
+  }
   function patrol(dt,p,previousFeet){
     const lake=g.stage===1;
     for(const a of g.sentries){
@@ -3419,6 +3523,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     for(const q of g.shots){
       const oldTop=q.y-5;
       q.x+=q.vx*dt;q.y+=q.vy*dt;q.ttl-=dt;
+      if(lake&&g.version>=16&&inReef(q.x,q.y)){q.ttl=0;continue}
       if(q.returning){
         const a=q.source;
         if(!a.dead&&Math.abs(q.x-a.x)<11&&Math.abs(q.y-a.y+13)<16){
@@ -3585,10 +3690,11 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       if(p.y-2<=y||p.y-17>=y+h)continue;
       if(p.x+12>x&&p.x-12<x+w){p.x=old<x?x-12:x+w+12;p.vx=0}
     }
+    const oldY=p.y;
     p.y=clamp(p.y+dt*p.vy,55,222);
     for(const [x,y,w,h] of g.plats){
       if(p.x+12<=x||p.x-12>=x+w)continue;
-      if(p.y-2>y&&p.y-17<y+h){p.y=y===0?h+17:y+2;p.vy=0}
+      if(p.y-2>y&&p.y-17<y+h){p.y=(y===0||oldY-17>=y+h)?y+h+17:y+2;p.vy=0}
     }
     if(Math.floor(g.age*6)!==Math.floor((g.age-dt)*6))
       g.fx.push({x:p.x-p.face*13,y:p.y-13,vx:-p.face*9,vy:-25,left:.6,type:'bubble'});
@@ -3599,6 +3705,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       if(f.attack>0){
         f.x-=dt*(f.kind==='pike'?161:127);
         f.y+=dt*f.dy;f.attack-=dt;
+        if(g.version>=16&&inReef(f.x,f.y)){f.dead=true;continue}
         if(f.attack<=0)f.dead=true
       }else if(f.wind>0){
         f.wind-=dt;
@@ -3877,6 +3984,7 @@ const Draw=(()=>{
   const ink='#10252b',ivory='#fff4c9',amber='#ffce55',light='#fefff0';
   // Five by seven lettering, including Cyrillic and numerals.
   const abc={
+    '?':[14,17,1,2,4,0,4],
     А:[14,17,17,31,17,17,17],Б:[31,16,16,30,17,17,30],В:[30,17,17,30,17,17,30],Г:[31,16,16,16,16,16,16],
     Д:[14,10,10,10,10,31,17],Е:[31,16,16,30,16,16,31],Ё:[10,31,16,30,16,16,31],Ж:[21,21,21,14,21,21,21],
     З:[14,17,1,6,1,17,14],И:[17,17,19,21,25,17,17],Й:[10,4,17,19,21,25,17],К:[17,18,20,24,20,18,17],
@@ -4119,6 +4227,12 @@ const Draw=(()=>{
   const pigment={'#':'#182130',3:'#8f371d',4:'#b85a24',5:'#df8120',6:'#ffbd2b',7:'#ffe25a',8:'#fff4ad',W:'#ffffff',R:'#b51b37',B:'#ff4737',G:'#9fe449',g:'#4b8e3c',
     E:'#efbf7b',A:'#bc723b',C:'#723521',Q:'#fff2d6',P:'#ffccda',L:'#c496de',J:'#866bc1',T:'#74ffe5',U:'#20bbbf',D:'#14628a'};
   function item(g,x,y,kind,t=0){
+    if(kind==='camera'){
+      rect(g,ink,x-8,y-5,16,11);rect(g,ink,x-4,y-8,8,4);
+      rect(g,amber,x-7,y-4,14,9);rect(g,amber,x-3,y-7,6,3);
+      disk(g,ink,x,y,5);disk(g,'#69cdda',x,y,3);disk(g,'#103a50',x,y,2);
+      rect(g,ivory,x-2,y-2,2,2);rect(g,light,x+5,y-3,2,2);return
+    }
     if(['sun','sample','giant','feather'].includes(kind))return TrailArt.icon(g,x,y,kind,t);
     x=R(x);y=R(y);
     if(kind==='berry')return berry(g,x,y,t);
@@ -4341,7 +4455,7 @@ const Draw=(()=>{
         continue
       }
       if(a.swing)TrailArt.swing(g,l,y,len,a);
-      else if(water)Lake.rock(g,l,y,len,h,y===0,t);
+      else if(water)Lake.rock(g,l,y,len,h,y===0,t,a.shelf);
       else if((wild||a.fragile)&&a.bridge)highBridge(g,a,l,R(y),stage===3,f.time,f.delay);
       else if(wild)Wild.platform(g,l,y,len,false,stage===3);
       else if(!a.bridge)Forest.ground(g,l,y,len,270-y);
@@ -4905,6 +5019,7 @@ const TrailArt=(()=>{
        }
      }
      for(let i=0;i<43;i++)r(c,'#9bfff575',mod(i*49-b*.78,w),mod(i*71-t*14,264),2,1);
+     if(a.hunt)return PhotoDive.draw(c,w,f,b);
    }else if(a.hut){
      r(c,'#2f1e32',0,0,w,270);
      for(let j=0;j<18;j++){
@@ -5252,6 +5367,125 @@ const Runner=(()=>{
 })();
 
 ;
+// The same eye position and tolerance drive the viewfinder and league replay.
+const PhotoDive=(()=>{
+  const {rect, disk, line}=Forest,{plate,text,spark}=Draw;
+  const {sin,cos,round:R,min,max}=Math;
+  const navy='#081930',gold='#ffd25d',cream='#fff0c7',mint='#78ffcd';
+  const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+  let sprite;
+  function fish(c,x,y,scale,t,mouth,closed=false,shadow=false){
+    if(!sprite){
+      sprite=document.createElement('canvas');sprite.width=132;sprite.height=72
+    }
+    const p=sprite.getContext('2d');p.clearRect(0,0,132,72);
+    Runner.omul(p,121,36,t*6,mouth,closed?{squint:true}:null);
+    if(shadow){
+      p.globalCompositeOperation='source-in';p.fillStyle='#041633';p.fillRect(0,0,132,72);
+      p.globalCompositeOperation='source-over'
+    }
+    c.save();c.imageSmoothingEnabled=false;c.translate(R(x),R(y));c.scale(-scale,scale);
+    c.drawImage(sprite,-102,-26);c.restore()
+  }
+  function frame(c,x,y,rad,color){
+    for(const side of [-1,1])for(const axis of [-1,1]){
+      const u=x+side*rad,v=y+axis*rad;
+      for(const j of [1,0]){
+        const col=j?navy:color;
+        rect(c,col,u-(side>0?10:1)-j,v-1-j,12+2*j,3+2*j);
+        rect(c,col,u-1-j,v-(axis>0?10:1)-j,3+2*j,12+2*j)
+      }
+    }
+  }
+  function print(c,w,a,t,still){
+    const u=smooth((a.exit-76)/38)*smooth((395-a.exit)/36);
+    if(!u)return;
+    const x=R(w/2);
+    c.save();c.globalAlpha=u;
+    rect(c,'#021424af',0,0,w,270);
+    c.translate(x,R((still?0:18)*(1-u)));
+    rect(c,navy,-103,31,208,211);rect(c,'#dac496',-103,28,206,210);
+    rect(c,'#fff5d8',-103,26,206,209);
+    rect(c,navy,-96,33,192,128);
+    c.save();c.beginPath();c.rect(-94,35,188,124);c.clip();
+    // Freeze the pose that was in the frame when the shutter clicked.
+    for(let i=0;i<31;i++){
+      c.fillStyle='rgb('+(15-i%5)+','+(132-3*i)+','+(158-2*i)+')';c.fillRect(-94,35+4*i,188,4)
+    }
+    for(let j=0;j<52;j++)rect(c,'#b4fffe69',(j*43)%183-91,36+(j*13)%121,1+j%2,1);
+    fish(c,6,88+R((a.eye-a.captureY)*.7),2,t,.24+.2*sin(t*4));
+    frame(c,6,88,27,'#edffff');
+    c.restore();
+    text(c,'БАЙКАЛЬСКИЙ МОНСТР',0,169,navy);
+    text(c,'ВПЕРВЫЕ ЗАФИКСИРОВАН',0,184,'#36545a');
+    text(c,'НА ГЛУБИНЕ 1 637 М',0,195,'#36545a');
+    plate(c,-63,208,126,19,navy);
+    text(c,'ФОТООХОТНИК  +50',0,214,gold);
+    spark(c,-75,217,3,'#e68723');spark(c,75,217,3,'#e68723');c.restore()
+  }
+  function draw(c,w,f,b){
+    const r=f.room,a=r.hunt,t=a.tick/120,exit=a.exit/120,win=a.outcome==='photo';
+    const l=f.insets?.left||0,right=f.insets?.right||0,safe=w-l-right,mid=R(l+safe/2);
+    const start=smooth(t/1.2),end=smooth((a.exit-(win?354:140))/41);
+    const pilot=R((r.x-b)*(1-start+start*end)+(l+max(104,safe*.255))*start*(1-end));
+    const fit=clamp(safe/480,.68,1.3);
+    const progress=clamp((a.tick-324)/(a.limit-324),0,1);
+    const u=smooth((t-1.42)/1.28),back=smooth(exit/.98);
+    const target=l+safe*(.78-progress*.18);
+    const eyeX=R(w+110+(target-w-110)*u*(1-back)),eyeY=a.eye;
+    const zoom=min(3.42,(2.25+.94*progress)*fit);
+    c.save();
+    c.globalAlpha=start*(1-end);
+    rect(c,'#00112f8c',0,0,w,270);c.restore();
+    if(t<2.35){
+      const x=w+70-(w+490)*smooth((t-.05)/2.21);
+      c.save();c.globalAlpha=.78*sin(Math.PI*clamp(t/2.35,0,1));
+      fish(c,x,98+sin(1.7*t)*26,2.38,t,.15,false,true);c.restore();
+      for(let j=0;j<15;j++){
+        const x=R(w*(.43+.036*j)-t*(240+j*24));
+        if(x>0)Draw.item(c,x,R(131+sin(4.4*j)*38+(j%2?1:-1)*t*64),'golomyanka',t)
+      }
+    }
+    if(u>0&&back<1){
+      fish(c,eyeX,eyeY,zoom,t,.24+.2*sin(t*4)+.48*progress,t<2.42||win);
+      for(let j=0;j<18;j++){
+        const d=(j*31+t*59)%124,k=eyeX-zoom*20-10+sin(j+d/7)*4;
+        disk(c,'#8bdde792',k,eyeY+zoom*17-d,1+j%2)
+      }
+    }
+    const y=R(r.y);
+    TrailArt.mir(c,pilot,y,1,t);
+    if(a.ready&&!a.outcome){
+      const color=a.cool?'#ffa466':a.locked?mint:cream;
+      for(let i=pilot+40;i<eyeX-27;i+=9)rect(c,color,i,y,4,1);
+      const h=a.radius+4;
+      frame(c,eyeX,y,h,color);
+      if(!a.locked){
+        const sign=Math.sign(eyeY-y);
+        for(let j=0;j<5;j++)rect(c,gold,eyeX-4+j,y+sign*(h+6+j),9-2*j,2)
+      }
+      const label=a.cool?'ПЕРЕЗАРЯДКА  '+Math.ceil(a.cool/120)+' С':a.locked?'В ФОКУСЕ!  СНИМАЙ':'ПОЙМАЙ ГЛАЗ В РАМКУ';
+      const span=144,top=safe<397?36:8;
+      plate(c,mid-span/2,top,span,25,navy);text(c,label,mid,top+5,color);
+      rect(c,'#245165',mid-64,top+17,128,3);
+      rect(c,progress>.75?'#ff814b':gold,mid-64,top+17,R(128*(1-progress)),3);
+    }else if(!a.outcome){
+      plate(c,mid-73,12,146,19,navy);
+      text(c,t<1.6?'ЧТО ЭТО ЗА ТЕНЬ?':'ПРИГОТОВЬ КАМЕРУ',mid,18,gold)
+    }
+    if(!win&&a.outcome&&a.exit<156){
+      plate(c,mid-69,50,138,20);text(c,'ОМУЛЬ УСКОЛЬЗНУЛ!',mid,57,cream)
+    }
+    if(a.flash){
+      c.save();c.globalAlpha=a.flash/22*(f.still?.18:.86);
+      rect(c,'#fffde0',0,0,w,270);c.restore()
+    }
+    if(win)print(c,w,a,t-exit,f.still)
+  }
+  return {draw}
+})();
+
+;
 // A purely visual interval between the last stomp and the first chase tick.
 const OmulReveal=(()=>{
   const {sin,cos,PI,round:R,min,max}=Math;
@@ -5430,7 +5664,7 @@ const OmulReveal=(()=>{
     const face=t<split?(land<left?-1:1):t<run?-1:1;
     disk(g,'#0d1d2c99',x,220,12,2);
     Actors.hero(g,x,y,face,t*(dash?1.64:1),state);
-    if(t>=scare&&t<run)reaction(g,x,y,t);
+    if(t>=scare&&t<run&&!f.omulSeen)reaction(g,x,y,t);
     if(dash>0&&dash<1&&!still){
       for(let i=0;i<6;i++){
         const k=(t*4+i/6)%1;
@@ -5444,6 +5678,13 @@ const OmulReveal=(()=>{
       const fx=R(-size*10+(nose+size*10)*reveal-10*sin(PI*fraction(t,scare,rush))+(w+size*126-nose)*travel);
       const fy=R(145+4*sin(t*8)-sin(progress*PI)*12);
       giant(g,fx,fy,size,t)
+    }
+    if(f.omulSeen&&t>=peek+.2&&t<run+.23){
+      const u=R(clamp(x,50,w-50)),v=R(y-72);
+      Draw.plate(g,u-43,v,86,24,'#112338');
+      Draw.plate(g,u-41,v+2,82,20,'#fff1c8');
+      for(let i=0;i<6;i++)rect(g,'#fff1c8',u-5+i,v+22+i,11-2*i,1);
+      text(g,'ТЫ ОПЯТЬ?!',u,v+8,'#112338')
     }
     g.restore();
     if(t>pass-.42)wave(g,w,t)
@@ -5724,10 +5965,13 @@ function recordStep(input){
   if(journey&&journey.ticks<=216000){
     const mask=(input.right?1:0)+(input.left?2:0)+(input.up?4:0)+(input.down?8:0);
     if(prevMask!==mask)journey.changes.push(journey.ticks*16+mask);
+    if(input.photo)(journey.shots??=[]).push(journey.ticks);
     prevMask=mask;journey.ticks++;
     if(f.stage!==BOSS)journey.width=f.width
   }
+  const diving=!!f.room?.hunt;
   game.step(1/120,input);
+  if(diving!==!!f.room?.hunt)music();
   if(typeof Journal!=='undefined')Journal.tick(f);
   if(f.stage===1&&!f.room&&f.mode==='playing'&&Math.floor(f.age/7.6)!==Math.floor((f.age-1/120)/7.6))playSound('bubbles')
 }
@@ -5745,6 +5989,7 @@ const songTime={east:0,baikal:0,night:0,snow:0,battle:0,chase:0,fanfare:0,victor
 const voices=new Set(),recentFX=new Map();
 let suspendedFX=[];
 const effects={
+  scatter:['swish',.59,.77],shadow:['passby',.68,.56],rise:['breach',.51,.64],shutter:['shutter',.8],
   pickup:['pickup',.47],jump:['jump',.96],hop:['jump',.28,1.68],steak:['steak',.97],loss:['loss',.74],unlock:['unlock',.85],
   fracture:['fracture',.67],breach:['breach',.49],startle:['jump',.96,1.34],
   bolt:['bolt',.73],passby:['passby',.49],wash:['wash',.39],finish:['stomp',.52],
@@ -5775,7 +6020,10 @@ function controlEffects(){
 let bed=null;
 function ambience(){
   const wanted=!document.hidden&&!muted&&audioOn&&f.mode==='playing'?['birds','deep','owls','wind'][f.stage]:null;
-  if(bed?.name===wanted)return;
+  if(bed?.name===wanted){
+    if(wanted==='deep')bed.gain.gain.setTargetAtTime(f.room?.hunt?.42:.16,audioEngine.currentTime,.25);
+    return
+  }
   if(bed){
     const t=audioEngine.currentTime;
     bed.gain.gain.setTargetAtTime(0,t,.08);bed.src.stop(t+.36);bed=null
@@ -5783,7 +6031,7 @@ function ambience(){
   if(!wanted||!buffers[wanted])return;
   const src=audioEngine.createBufferSource(),gain=audioEngine.createGain(),now=audioEngine.currentTime;
   src.buffer=buffers[wanted];src.loop=true;src.connect(gain);gain.connect(audioEngine.destination);
-  gain.gain.value=0;gain.gain.setTargetAtTime(wanted==='deep'?.16:.107,now,.45);
+  gain.gain.value=0;gain.gain.setTargetAtTime(wanted==='deep'?(f.room?.hunt?.42:.16):.107,now,.45);
   src.start(now);bed={src,gain,name:wanted}
 }
 function music(){
@@ -5791,7 +6039,7 @@ function music(){
   if(f.mode==='title'&&party&&!audioEngine)syncPartySong();
   const enabled=!document.hidden&&!muted&&!musicOff&&audioOn;
   const victory=f.mode==='won'||f.mode==='walkout';
-  const wanted=!enabled?null:victory?'victory':f.mode==='title'&&party?'disco':f.mode!=='playing'?null:
+  const wanted=!enabled||f.room?.hunt?null:victory?'victory':f.mode==='title'&&party?'disco':f.mode!=='playing'?null:
     f.chase?.reveal?(f.chase.reveal.fanfare?'fanfare':null):f.chase?'chase':['east','baikal','night','snow','battle'][f.stage];
   // Let the gulp, cracks and final jumps come through during the escape.
   const chaseGain=f.chase?.hit ? .15 : .31;
@@ -5823,6 +6071,18 @@ function music(){
   src.connect(gain);gain.connect(audioEngine.destination);src.start(now,offset);
   track={src,gain,id:wanted,begin:now-offset}
 }
+// Two short mechanical transients, routed through the same mute/pause bus as other effects.
+function makeShutter(engine){
+  const rate=engine.sampleRate,buffer=engine.createBuffer(1,Math.ceil(rate*.245),rate);
+  const data=buffer.getChannelData(0);
+  let seed=127;
+  for(let i=0;i<data.length;i++){
+    const t=i/rate,x=t<.094?t:t-.094;
+    seed=seed*16807%2147483647;
+    data[i]=(.74*(seed/1073741824-1)+.26*Math.sin(x*(t<.094?7500:3800)))*Math.exp(-x*(t<.094?54:39))
+  }
+  return buffer
+}
 function bootAudio(){
   if(muted)return;
   try{
@@ -5830,6 +6090,7 @@ function bootAudio(){
       const Engine=window.AudioContext||window.webkitAudioContext;
       if(!Engine)return;
       audioEngine=new Engine({latencyHint:'interactive'});
+      if(audioEngine.createBuffer)buffers.shutter=makeShutter(audioEngine);
       for(const [name,url] of Object.entries(Sounds)){
         const bytes=Uint8Array.from(atob(url.split(',')[1]),ch=>ch.charCodeAt(0));
         audioEngine.decodeAudioData(bytes.buffer,buffer=>{buffers[name]=buffer;music()},()=>{})
@@ -6033,6 +6294,7 @@ function show(){
   const playingTouch=touch&&mode==='playing'&&!f.chase?.reveal&&!f.chase?.hit;
   $('pad').hidden=!playingTouch||f.stage===1;
   $('swimStick').hidden=!playingTouch||f.stage!==1;
+  cameraButton();
   $('actions').hidden=!!isBoard;$('save').hidden=!won;
   $('pad').classList.toggle('running',!!f.chase);
   $('shade').hidden=!modal;$('shade').className=won||isBoard?'win':'';
@@ -6054,7 +6316,7 @@ function show(){
   $('copy').innerHTML=isHelp===2?
     '<div id="guide"><p class="manual">Секретные места · 18 секунд · Основной таймер на паузе</p>'+
     '<div class="finds"><p><b>Водопад.</b> Остановись на уступе за водой. Под уступами шипы!</p>'+
-    '<p><b>Байкал.</b> '+(touch?'У люка «Мира-1» удерживай джойстик внизу. Им же управляй аппаратом.':'Зажми ↓ у люка «Мира-1». Управляй аппаратом стрелками.')+'</p>'+
+    '<p><b>Байкал.</b> '+(touch?'У люка «Мира-1» держи джойстик вниз. Поймай глаз в рамку и нажми на камеру.':'Зажми ↓ у «Мира-1». Поймай глаз в рамку и нажми пробел.')+'</p>'+
     '<p><b>Ночной лес.</b> Иди за светлячками. Постой у двери избушки. Прыгай по белкам без остановки!</p></div>'+
     '<div class="tactics"><p><b>Золотой гриб</b> превращает тебя в великана на 7 с. Перо совы даёт второй прыжок на 12 с.</p>'+
     '<p><b>Отбей шишку</b> или снежок ногами в прыжке. За попадание в белку получишь 15 очков.</p>'+
@@ -6071,6 +6333,7 @@ function show(){
     '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
     '<p><b>Омуль.</b> Перепрыгивай камни и пни, под ветками пробегай.</p></div></div>':
     won||isBoard?'':
+    pause&&f.room?.hunt?'<p>«Мир-1» · Время тайника остановлено</p><p>Плыви вверх или вниз. Когда глаз в рамке, '+(touch?'нажми на камеру.':'нажми пробел.')+'</p>':
     pause&&f.room?'<p>'+f.room.title+' · '+Math.ceil(f.room.remaining)+' с</p><p>'+(f.room.water?'Плыви за голубыми кристаллами.':f.room.hut?'Прыгни на первую белку и держи вправо.':'Беги по полу или прыгай по уступам. Снизу на них шипы!')+'</p>':
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
@@ -6185,6 +6448,8 @@ $('full').onclick=async()=>{
   }catch{}
 };
 document.addEventListener('fullscreenchange',()=>{$('full').setAttribute('aria-label',document.fullscreenElement?'Выйти из полноэкранного режима':'На весь экран');resize()});
+$('shutter').onpointerdown=e=>{if(e.button===0){e.preventDefault();snap()}};
+$('shutter').onclick=e=>{if(!e.detail)snap()};
 const mapping={Space:'up',ArrowUp:'up',KeyW:'up',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down'};
 // Sample a jump on contact and borrow its tick from the next animation frame.
 const tick=1/120;
@@ -6220,6 +6485,27 @@ function pressJump(){
   if(jumpTap)inputStep(k);
   paint()
 }
+let shutterArt='';
+function cameraButton(){
+  const el=$('shutter'),a=f.room?.hunt;
+  const visible=f.mode==='playing'&&a?.ready&&!a.outcome;
+  if(!visible){if(!el.hidden)el.hidden=true;return}
+  if(el.hidden)el.hidden=false;
+  const label=a.cool?Math.ceil(a.cool/120)+' С':touch?'СНИМОК':'ПРОБЕЛ';
+  const color=a.cool?'#91b7bb':a.locked?'#7bffca':'#ffce55';
+  if(label+color===shutterArt)return;
+  shutterArt=label+color;el.disabled=!!a.cool;
+  const c=panel(el,74,54);
+  plate(c,0,0,74,54,'#0a1e2c',6);plate(c,3,2,68,48,'#99532b',4);
+  plate(c,3,2,68,43,color,4);rect(c,'#fff5cd',9,2,56,2);
+  c.save();c.scale(2,2);Draw.item(c,18,11,'camera');c.restore();
+  text(c,label,37,35,'#0a1e2c')
+}
+function snap(){
+  const a=f.room?.hunt;
+  if(f.mode!=='playing'||!a?.ready||a.cool||a.outcome)return;
+  recordStep({...stick.steer(controls(),f.room),photo:true});acc-=tick;paint()
+}
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.target?.id==='nickname'){if(e.code==='Escape'){e.preventDefault();e.target.blur()}return}
@@ -6229,6 +6515,7 @@ window.addEventListener('keydown',e=>{
     if((e.code==='Enter'||e.code==='Space')&&document.activeElement===document.body&&f.mode==='title'&&!isHelp&&!isBoard){e.preventDefault();selectMode()}
     return
   }
+  if(f.room?.hunt&&e.code==='Space'){e.preventDefault();if(!e.repeat)snap();return}
   if(mapping[e.code]){e.preventDefault();if(!e.repeat&&!f.chase?.reveal&&!f.chase?.hit){const jump=mapping[e.code]==='up'&&!controls().up;keys.add(mapping[e.code]);if(jump)pressJump()}}
 });
 window.addEventListener('keyup',e=>keys.delete(mapping[e.code]));
@@ -6329,6 +6616,7 @@ window.visualViewport?.addEventListener('resize',resize);
 if(window.ResizeObserver)new ResizeObserver(resize).observe($('safe'));
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('#cardPreview'))e.preventDefault()});
 function paint(){
+  if(f.room?.water)cameraButton();
   if(f.mode==='title')Draw.title(ctx,view.width,270,motion.matches?0:clock,party);
   else if(f.chase?.reveal)OmulReveal.draw(ctx,view.width,f);
   else {
@@ -6656,7 +6944,8 @@ function finishView(){
   Actors.basket($('basketIcon').getContext('2d'),9,16);
   const record=journey,entry=leagueRun,place=$('place');
   const line=(label,amount)=>'<div><span>'+label+'</span><b>'+amount+'</b></div>';
-  $('detail').innerHTML=line('Сбор и охота',points+(f.penalty||0)-bonusScore(f)+(f.extras||0)-(f.chasePrize||0)-20*(f.cones+f.chest))+
+  $('detail').innerHTML=line('Сбор и охота',points+(f.penalty||0)-bonusScore(f)+(f.extras||0)-(f.chasePrize||0)-20*(f.cones+f.chest)-(f.photo?50:0))+
+    (f.photo?line('Фотоохотник','+50'):'')+
     line('Тайники '+(f.cones+f.chest)+' × 20','+'+20*(f.cones+f.chest))+
     (f.extraHealth?line('Лишние сердца','+'+f.extraHealth):'')+
     line('Без урона', '+'+(f.clean*50+f.cleanBoss*75))+(f.cones+f.chest===4?line('Весь комплект','+100'):'')+
@@ -6790,12 +7079,14 @@ const Journal=(()=>{
    ['Белка в шоке','Верни белкам три шишки за игру','nut',f=>f.returns>=3],
    ['Буузный магнат','Собери все буузы за одну ночь','buuza',f=>f.buuzaTotal&&f.buuzy===f.buuzaTotal],
    ['Сибирское здоровье','Дойди до кафе без гибели','life',f=>f.mode==='won'&&!f.deaths],
-   ['Хозяин тайги','Открой три секретных места и четыре тайника за игру','chest',f=>f.rooms===3&&f.cones+f.chest===4]
+   ['Хозяин тайги','Открой три секретных места и четыре тайника за игру','chest',f=>f.rooms===3&&f.cones+f.chest===4],
+   ['Фотоохотник','Сфотографируй гигантского омуля с борта «Мира-1»','camera',f=>!!f.photo]
  ];
  const memory={};
  function read(k){try{return JSON.parse(localStorage.getItem(k))??memory[k]}catch{return memory[k]}}
  function write(k,x){memory[k]=x;try{localStorage.setItem(k,JSON.stringify(x))}catch{}}
- let earned=(Number(read(key))||0)&63,queue=[],fresh=[],age=0,last=null,track,slot;
+ const all=(1<<medals.length)-1;
+ let earned=(Number(read(key))||0)&all,queue=[],fresh=[],age=0,last=null,track,slot;
  function reset(){queue=[];fresh=[];age=0;last=track=null}
  function record(f){
    const a=f.chase;
@@ -6828,10 +7119,10 @@ const Journal=(()=>{
  function tick(f){
    if(f.chase)record(f);
    if(queue.length&&(age+=1/120)>2.4){queue.shift();age=0}
-   if(earned===63)return;
+   if(earned===all)return;
    for(let j=0;j<medals.length;j++){
      if(earned&(1<<j)||!medals[j][3](f))continue;
-     earned|=1<<j;earned|=(Number(read(key))||0)&63;write(key,earned);
+     earned|=1<<j;earned|=(Number(read(key))||0)&all;write(key,earned);
      queue.push(j);fresh.push(j);playSound('unlock')
    }
  }
@@ -6847,7 +7138,7 @@ const Journal=(()=>{
  function cabinet(el){
    el.innerHTML='<div class="honors">'+medals.map(([label,info],j)=>
     '<div class="'+(earned&(1<<j)?'lit':'')+'"><canvas width="18" height="18" aria-label="'+(earned&(1<<j)?'Получено':'Закрыто')+'"></canvas><div><b>'+label+'</b><br>'+info+'</div></div>').join('')+
-    '</div><div class="rules">Получено '+medals.filter((_,j)=>earned&(1<<j)).length+' из 6 · Хранится в этом браузере</div>'+
+    '</div><div class="rules">Получено '+medals.filter((_,j)=>earned&(1<<j)).length+' из '+medals.length+' · Хранится в этом браузере</div>'+
     '<div class="links"><button id="leave">Назад</button><button id="goPlay">Играть</button></div>';
    el.querySelectorAll('canvas').forEach((q,j)=>Draw.item(q.getContext('2d'),9,9,medals[j][2]))
  }
