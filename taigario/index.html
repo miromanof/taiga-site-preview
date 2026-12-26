@@ -2699,7 +2699,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=12;
+const RULES_VERSION=13;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -2968,18 +2968,23 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       }
     }
   }
-  function patrol(dt,p){
+  function patrol(dt,p,previousFeet){
     const lake=g.stage===1;
     for(const a of g.sentries){
       if(a.dead||Math.abs(a.x-p.x)>420)continue;
       if(lake)a.y=a.base+sin(g.time*2+a.x)*10;
-      else if(abs(p.x-a.x)<16&&p.y>=a.y-23&&p.y<=a.y-9&&p.vy>0&&!p.floor){
-        a.dead=true;burst(a.x,a.y-10,'gold');p.y=a.y-23;p.vy=-188;p.cut=false;
-        if(!g.legacy){
-          g.squirrels++;addCombo(a.x,a.y-10);
-          if(p.held)p.vy=-263
+      else if(abs(p.x-a.x)<16&&p.y>=a.y-23&&p.y-25<a.y-2){
+        // A falling player must enter from the crown. Older replays allowed deeper stomps.
+        const fromAbove=g.version>=13?previousFeet<=a.y-19:p.y<=a.y-9;
+        if(fromAbove&&p.vy>0&&!p.floor){
+          a.dead=true;burst(a.x,a.y-10,'gold');p.y=a.y-23;p.vy=-188;p.cut=false;
+          if(!g.legacy){
+            g.squirrels++;addCombo(a.x,a.y-10);
+            if(p.held)p.vy=-263
+          }
+          continue
         }
-        continue
+        if(g.version>=13)hurt(sign(p.x-a.x)||-p.face)
       }
       const dx=a.x-p.x;
       if(a.wind>0){
@@ -3342,9 +3347,10 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
         if(direction)p.face=direction;
         p.vx=toward(p.vx,direction*(g.stage===1?118:143),dt*(g.stage===1?438:g.stage===3&&p.floor?(direction?570:325):900))
       }
+      const previousFeet=p.y;
       if(g.stage===1)swim(dt,k);else walk(dt,k);
       if(g.mode!=='playing'||g.player!==p)return;
-      if(g.stage!==BOSS&&!g.grizzly?.active)patrol(dt*g.rate,p);
+      if(g.stage!==BOSS&&!g.grizzly?.active)patrol(dt*g.rate,p,previousFeet);
       if(g.mode!=='playing')return;
       for(const l of g.loot){
         if(l.item==='tank'){
