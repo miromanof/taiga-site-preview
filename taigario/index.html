@@ -91,6 +91,10 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #pad button{pointer-events:auto;width:calc(46 * var(--u));height:calc(42 * var(--u));opacity:.93}
 #pad canvas{width:100%;height:100%;pointer-events:none}
 #pad .pressed{opacity:1;filter:brightness(1.19)}
+#pad [data-key="left"],#pad [data-key="right"]{width:calc(64 * var(--u));height:calc(52 * var(--u))}
+#pad [data-key="left"]::before,#pad [data-key="right"]::before{content:"";position:absolute;inset:calc(-7 * var(--u)) calc(-2.5 * var(--u)) calc(-3 * var(--u))}
+#pad [data-key="left"]::before{left:calc(-7 * var(--u))}
+#pad [data-key="right"]::before{right:calc(-7 * var(--u))}
 #pad #jump{position:relative;width:calc(72 * var(--u));height:calc(52 * var(--u))}
 #jump::before{content:"";position:absolute;inset:calc(-9 * var(--u)) calc(-7 * var(--u)) calc(-3 * var(--u)) calc(-10 * var(--u))}
 #sink:not([hidden])+#jump::before{left:calc(-3 * var(--u))}
@@ -99,6 +103,7 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #guide,#guide *{touch-action:pan-y}
 #copy .deduction,#copy .deduction b{color:#ff9987}
 .guideRow{display:flex;align-items:center;gap:.65em;color:#a6f3d9;margin:.2em 0}
+.guideRow #helpAir{width:1.6em;margin:0 .9em}
 .guideRow canvas{height:1.6em;width:3.4em;flex:none}
 .win #dialog:not(.standings){padding:.77em 1.16em}
 #badge{margin-top:.4em;font-size:1.14em;color:#ffcd62;text-transform:uppercase}
@@ -1802,7 +1807,7 @@ const Routes=(()=>{
   reefs.push(...deep);
   function init(g,stage){
     const row=(x,y,n=4,d=22)=>{
-      for(let j=0;j<n;j++)g.loot.push({x:x+j*d,y:y-9*Math.sin(Math.PI*j/(n-1)),item:stage===1?'pearl':'berry'})
+      for(let j=0;j<n;j++)g.loot.push({x:x+j*d,y:y-9*Math.sin(Math.PI*j/(n-1)),item:stage===1?'golomyanka':'berry'})
     };
     g.traps=[];g.sentries=[];g.shots=[];g.grizzly=null;
     g.chain=0;g.shield=0;g.secret=null;
@@ -1810,7 +1815,7 @@ const Routes=(()=>{
     const treasures=[
       [[2944,83],[836,191],[2588,179],[4776,181],[6126,187]],
       [[4488,207],[1578,148],[3131,91],[4792,78],[6777,187]],
-      [[1910,88],[986,194],[2596,131],[5171,190],[6861,177]],
+      [[1910,g.version>=10?76:88],[986,194],[2596,131],[5171,190],[6861,177]],
       [[2170,74],[1268,135],[3160,166],[4579,182],[6472,155],[8056,193]]
     ];
     const lootTypes=stage===1?['chest','life','shell']:['gold','nut','cap'];
@@ -1832,6 +1837,12 @@ const Routes=(()=>{
         if(i%2===0)g.stops.push({x:x+w+32,y:depth});
         const tx=x+127,ty=i%3===0?(y?189:68):(y?73:195);
         g.creatures.push({x:tx,y:ty,home:tx,base:ty,kind:i%3===1?'omul':'pike',face:-1,wind:0,attack:0,cool:0})
+      }
+      // In the open lanes between schools, clear of the basalt and the gunfish.
+      if(g.version>=10){
+        g.airMax=g.easy?20:13;
+        for(const [x,y] of [[570,139],[1296,128],[1932,143],[2538,74],[3245,155],[3994,77],[4677,166],[5300,73],[5960,176],[6597,73],[7080,118]])
+          g.loot.push({x,y,item:'tank'})
       }
       for(const [x,y] of [[1522,74],[2719,176],[3820,168],[4620,177],[5212,86],[5865,183],[6480,77],[7111,181]]){
         g.sentries.push({x,y,base:y,kind:'fish',cool:0,wind:0,volley:0})
@@ -1864,16 +1875,23 @@ const Routes=(()=>{
         const [x,y,len]=banks[idx];
         g.sentries.push({x:x+len-24,y,base:y,kind:stage===3?'snow':'cone',cool:0,wind:0,volley:0})
       }
-      for(const [x,y,len,amp] of crossings[stage]){
+      for(const [x,height,len,amp] of crossings[stage]){
         if(stage===3&&x>=8023||stage===0&&x===1985)continue;
+        const y=stage===2&&x===1875&&g.version>=10?110:height;
         const pad=g.easy?24:0;
         const tile=[x-pad,y,len+2*pad],overGap=!banks.some(([l,,w])=>x+len/2>=l&&x+len/2<=l+w);
         Object.assign(tile,{bridge:true,base:y,amp:amp||0,fragile:stage>=2&&x>g.end*.5&&overGap});
-        g.plats.push(tile);row(x+10,y-21,3,(len-20)/2);
+        g.plats.push(tile);
+        // Keep the three berries on the route, outside the cone's pickup area.
+        if(g.version>=10&&stage===0&&x===2910)row(2858,120,3);
+        else if(g.version>=10&&stage===3&&x===2143)row(2082,104,3);
+        else if(g.version>=10&&stage===2&&x===1875)row(1956,159,3);
+        else row(x+10,y-21,3,(len-20)/2);
       }
       if(stage===2){
-        // A concealed step below the left lantern. No collision before discovery.
-        const step=Object.assign([1853,174,58],{bridge:true,hidden:true,base:174,sparkX:1878});
+        // The high bridge is above the maximum jump from either bank, even on easy.
+        const dims=g.version>=10?[1798,167,34]:[1853,174,58];
+        const step=Object.assign(dims,{bridge:true,hidden:true,base:dims[1],sparkX:g.version>=10?1815:1878});
         g.secret=step;g.plats.push(step)
       }
       if(stage===2)for(const x of [506,1013,1321,1611,2197,2585,3025,3488,3848,4290,4812,5152,5665,6020,6355,6935,7285,7590,7866]){
@@ -1890,7 +1908,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=9;
+const RULES_VERSION=10;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -1985,8 +2003,12 @@ function createChase(season,easy,version=RULES_VERSION){
   };
   return a
 }
+// The last treasure is worth the same as the first. The set bonus is paid at the lodge.
+function setBonus(g){
+  return g.cones+g.chest===4&&(g.version<10||g.mode==='won')?100:0
+}
 function bonusScore(g){
-  return (g.extraHealth||0)+50*g.clean+75*g.cleanBoss+100*Number(g.cones+g.chest===4)+g.speedBonus+Math.floor(g.meters/10)
+  return (g.extraHealth||0)+50*g.clean+75*g.cleanBoss+setBonus(g)+g.speedBonus+Math.floor(g.meters/10)
 }
 function raceTime(ticks){return Math.round(ticks*100/120)}
 function clockLabel(ticks){
@@ -2011,6 +2033,10 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
   function spawn(cp){
     g.player={x:cp.x,y:cp.y,vx:0,vy:0,face:1,floor:g.stage!==1,coyote:0,buffer:0,safe:0,knock:0,held:false};
     g.shots=[];g.chain=0;
+    if(g.stage===1&&g.version>=10){
+      g.air=g.airMax;g.nextGasp=0;
+      for(const item of g.loot)if(item.item==='tank'&&item.x>=cp.x)item.taken=false
+    }
     for(const a of g.plats)if(a.fragile){a.breakAt=0;a.falling=false;a[1]=a.base}
     g.cam=clamp(cp.x-g.width*.3,0,max(0,g.end-g.width));
   }
@@ -2027,7 +2053,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
   }
   function start(easy=false,season='2026-12'){
     Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
-    g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.pearls=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
+    g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
   function resume(){
     if(g.mode==='lost'){
       if(g.stage===BOSS)zone(BOSS);
@@ -2067,6 +2093,13 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
   }
   function owl(a,p,dt,prev){
     const oldY=a.y;
+    if(a.departing){
+      // Continue the upward tangent, then glide away outside the viewport.
+      a.x-=dt*144;a.y-=dt*a.climb;
+      a.climb=toward(a.climb,72,dt*240);
+      if(a.y< -36||a.x< -40)a.dead=true;
+      return
+    }
     if(a.wind>0){
       a.wind-=dt;
       if(a.wind<=0){a.dive=1.38;a.target=Math.min(210,p.y-6)}
@@ -2074,7 +2107,10 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       a.dive-=dt;
       a.x-=dt*144;
       a.y=a.base+(a.target-a.base)*sin(PI*clamp(1-a.dive/1.38,0,1));
-      if(a.dive<=0)a.dead=true
+      if(a.dive<=0){
+        if(g.version<10)a.dead=true;
+        else {a.departing=true;a.climb=clamp((a.target-a.base)*PI/1.38,70,234);return}
+      }
     }else{
       a.y=a.base+sin(g.time*3+a.home)*13;
       a.x=a.home+sin(g.time*2+a.home)*16;
@@ -2158,10 +2194,10 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     p.x=clamp(p.x+dt*p.vx,10,g.end-11);
     p.y+=dt*p.vy;p.floor=false;
     p.ride=null;
-    const secret=g.secret;
+    const secret=g.secret,reach=g.version>=10?2:6;
     // Hit the underside with the player's head. A short tap reveals it too.
     if(secret?.hidden&&p.cut&&p.vy<0&&prev-28>=secret.base+7&&p.y-28<secret.base+7&&
-       p.x>=secret[0]-6&&p.x<=secret[0]+secret[2]+6){
+       p.x>=secret[0]-reach&&p.x<=secret[0]+secret[2]+reach){
       secret.hidden=false;secret.revealed=g.time;
       sound('unlock');burst(secret.sparkX,secret.base,'gold',12);
       burst(secret[0]+14,secret.base,'gold',7)
@@ -2187,7 +2223,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }
     dt*=g.rate;
     for(const a of g.creatures){
-      if(g.mode!=='playing'||a.dead||abs(p.x-a.x)>480)continue;
+      if(g.mode!=='playing'||a.dead||(!a.departing&&abs(p.x-a.x)>480))continue;
       if(a.kind==='owl'){owl(a,p,dt,prev);continue}
       a.x+=a.face*dt*((a.kind==='deer'?42:54)+g.stage*4);
       if(abs(a.x-a.home)>a.range)a.face=sign(a.home-a.x);
@@ -2200,6 +2236,15 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
         a.dead=true;takeSteak(a.x,a.y-12);p.vy=k.up?-263:-199;p.cut=false;p.y=top;
 
       }else hurt(sign(p.x-a.x)||-1)
+    }
+  }
+  function breathe(dt){
+    const was=g.air;
+    g.air=max(0,g.air-dt);
+    if(was>4&&g.air<=4)sound('bubbles');
+    if(!g.air&&g.time>=g.nextGasp&&g.player.safe<=0&&g.shield<=0){
+      g.nextGasp=g.time+(g.easy?5:3);
+      hurt(0)
     }
   }
   function swim(dt,k){
@@ -2430,13 +2475,21 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       if(g.stage!==BOSS&&!g.grizzly?.active)patrol(dt*g.rate,p);
       if(g.mode!=='playing')return;
       for(const l of g.loot){
+        if(l.item==='tank'){
+          if(!l.taken&&abs(l.x-p.x)<20&&abs(l.y-p.y+10)<25){
+            l.taken=true;g.air=g.airMax;g.nextGasp=0;
+            burst(l.x,l.y,'bubble',16);sound('bubbles');sound('pickup');
+            tell('Полный баллон',1.15)
+          }
+          continue
+        }
         if(!l.taken&&abs(l.x-p.x)<14&&abs(l.y-p.y+(g.stage===1?10:17))<19){
           const heal=l.item==='nut'||l.item==='life';
           if(g.legacy&&heal&&g.hearts===g.maxHearts)continue;
-          const point=l.item==='berry'||l.item==='pearl';
-          l.taken=true;burst(l.x,l.y,l.item==='pearl'?'bubble':'gold',point?5:16);sound('pickup');
+          const point=l.item==='berry'||l.item==='golomyanka';
+          l.taken=true;burst(l.x,l.y,l.item==='golomyanka'?'bubble':'gold',point?5:16);sound('pickup');
           if(point){
-            if(l.item==='pearl')g.pearls++;
+            if(l.item==='golomyanka')g.golomyankas++;
             if(++g.score%8===0&&g.hearts<g.maxHearts){g.hearts++;tell('+1 сердце',1)}
           }else if(l.item==='gold'){g.cones++;tell('Золотая шишка +20',1.65)}
           else if(l.item==='chest'){g.chest++;tell('Золотой сундук +20',1.65)}
@@ -2448,6 +2501,10 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
             g.shield=5;tell((l.item==='shell'?'Ракушка':'Мухомор')+' · защита 5 сек',1.5)
           }
         }
+      }
+      if(g.stage===1&&g.version>=10){
+        breathe(dt);
+        if(g.mode!=='playing')return
       }
       const next=g.stops[g.check+1];
       if(next&&p.x>=next.x&&(g.stage===1||p.floor)){g.check++;if(!g.grizzly?.active)tell(g.stage===1?'Буй пройден':'Привал сохранён',1.05)}
@@ -2588,18 +2645,34 @@ const Draw=(()=>{
     }
   }
   const sprites={
-    pearl:[
+    golomyanka:[
+      '.......##......',
+      '....###WL#...##',
+      '..##WWWQQQ###P#',
+      '.#W8WQQWWWWQP#.',
+      '#W##WLPPQQQTT#.',
+      '#QQWRWPPTT##QP#',
+      '.##QQTT###..###',
+      '...##LP#.......',
+      '.....##........'
+    ],
+    tank:[
       '.....#####.....',
-      '....#WQQQQ#....',
-      '...#WWWWQQP#...',
-      '..#WQQWWWWQP#..',
-      '..#QWWQQWWQP#..',
-      '..#WWWQQQQPL#..',
-      '..#QWQQQQPPL#..',
-      '..#PQQQQPPLL#..',
-      '...#PPPPLLJ#...',
-      '....#LLJJP#....',
-      '.....#####.....'
+      '.....#WTD###...',
+      '.....#U####B#..',
+      '....##DD#..#...',
+      '...#W88776#....',
+      '..#W8777765#...',
+      '..#88777765#...',
+      '..#WTUUUUUD#...',
+      '..#TUDWWWDD#...',
+      '..#TUDWDWDD#...',
+      '..#TUDWWWDD#...',
+      '..#UDDDDDDD#...',
+      '..#88777765#...',
+      '..#87666655#...',
+      '..#DDUUUUDD#...',
+      '...########....'
     ],
     shell:[
       '.....#####.....',
@@ -2661,17 +2734,39 @@ const Draw=(()=>{
   function item(g,x,y,kind,t=0){
     x=R(x);y=R(y);
     if(kind==='berry')return berry(g,x,y,t);
-    if(kind==='pearl'){
-      if(t&&sin(t*3.4+x*.15)>.74)spark(g,x+5,y-5,2);
+    if(kind==='golomyanka'){
+      const flick=t?R(sin(10*t+x*.12)):0;
+      if(t){
+        disk(g,'#78fff520',x,y,9,6);
+        if(sin(t*3.4+x*.15)>.74)spark(g,x+3,y-6,2);
+      }
+      sprites.golomyanka.forEach((row,j)=>{
+        for(let i=0;i<row.length;i++)if(row[i]!=='.')rect(g,pigment[row[i]],x+i-7,y+j-4+(i>=12?flick:0))
+      });
+      return
+    }else if(kind==='tank'){
+      if(t){
+        disk(g,'#70ffe121',x,y,14,16);
+        disk(g,'#bfffff24',x,y,10,13);
+        for(let i=0;i<3;i++){
+          const lift=(t*12+7*i)%21;
+          const bx=x+3+R(2*sin(lift*.49)),by=y-12-R(lift);
+          disk(g,'#99ffe6',bx,by,i?1:2);rect(g,'#fffcec',bx-1,by-1)
+        }
+        spark(g,x-7,y-5,2);
+        // Keep a compact profile in the HUD and a taller, banded bottle in the lake.
+        g.save();g.translate(x,y);g.scale(1.35,1.5);x=0;y=0
+      }
     }else if(t){
       const glow=kind==='shell'||kind==='life'?'#75ffef40':kind==='cap'?'#ff8b592b':'#ffce502c';
       disk(g,glow,x,y,11+R(2*sin(t*4)));
       spark(g,x+R(10*cos(3*t)),y+R(9*sin(3*t)),kind==='gold'||kind==='chest'?3:1,light)
     }
-    const top=kind==='pearl'?5:7;
+    const top=kind==='tank'?8:7;
     sprites[kind].forEach((row,j)=>{
       for(let i=0;i<row.length;i++)if(row[i]!=='.')rect(g,pigment[row[i]],x+i-7,y+j-top)
     })
+    if(t&&kind==='tank')g.restore()
   }
   function highBridge(g,a,l,y,ice,now,delay){
     const len=a[2];
@@ -2752,7 +2847,7 @@ const Draw=(()=>{
   function hud(g,w,f){
     plate(g,7,8,135,21);
     for(let j=0;j<f.maxHearts;j++)heart(g,12+j*(f.easy?8:11),15,j<f.hearts);
-    item(g,66,18,f.stage===1?'pearl':'berry');text(g,String(f.score).padStart(2,'0'),76,15,light,1,false);
+    item(g,66,18,f.stage===1?'golomyanka':'berry');text(g,String(f.score).padStart(2,'0'),76,15,light,1,false);
     Actors.steak(g,110,24,1,f.time,'idle');text(g,String(f.meat),124,15,light,1,false);
     // The top row still counts pickups, including the eighth pickup that heals.
     const score=tallyPoints(f),penalty=f.lastPenalty&&f.time<f.penaltyUntil;
@@ -2785,9 +2880,22 @@ const Draw=(()=>{
       text(g,f.level+' · '+s,x+width/2,12);
       rect(g,'#375252',x+8,22,width-16,3);rect(g,amber,x+8,22,max(1,(width-16)*f.player.x/(f.end-27)),3)
     }
-    const intro=['Прыгай на зверей сверху','Собирай жемчуг · обходи рыб','Берегись сов · прыгай по брёвнам','На льду скользко · смотри вверх'][f.stage];
-    const line=f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
-    if(line){const size=line.length*6+18,top=f.stage===1?238:38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
+    if(f.stage===1&&f.airMax){
+      const urgent=f.air<=4,barX=x+48,barW=width-80;
+      const col=urgent?'#ff785e':'#64ffdf';
+      plate(g,x,32,width,16,urgent&&sin(7*f.time)>0?'#75283a':'#092932');
+      text(g,'ВОЗДУХ',x+6,37,urgent?'#ffdfb4':ivory,1,false);
+      rect(g,'#335360',barX,37,barW,6);
+      if(f.air>0){
+        const len=max(1,R(barW*f.air/f.airMax));
+        rect(g,col,barX,37,len,6);rect(g,light,barX,37,len,1);
+        for(let i=1;i<5;i++)rect(g,ink,barX+barW*i/5,37,1,6)
+      }
+      text(g,Math.ceil(f.air)+' С',x+width-16,37,col)
+    }
+    const intro=['Прыгай на зверей сверху','Лови голомянок · бери жёлтые баллоны','Берегись сов · прыгай по брёвнам','На льду скользко · смотри вверх'][f.stage];
+    const line=f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
+    if(line){const size=line.length*6+18,top=f.stage===1?(size<=w-291?238:53):38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
   }
   function world(g,w,f,t){
     if(f.chase)return Runner.draw(g,w,f);
@@ -3055,12 +3163,31 @@ const Runner=(()=>{
    r(g,'#ffb053',-7,-31,14,2);
    g.restore()
  }
+ const basalt={'#':'#131e32',W:'#dae7d2',L:'#b1c2bb',H:'#899caf',M:'#526581',D:'#36405d',B:'#26273e'};
  function obstacle(g,x,o){
   if(o.type===3)return bough(g,x,o);
   const y=218-o.h;
   if(o.type===1){
-   for(let i=0;i<3;i++){const u=x+[8,22,15][i],v=[211,211,202][i];
-    d(g,'#281e27',u,v,8);d(g,'#995332',u,v,7);d(g,'#ffb651',u,v,5);d(g,'#b96331',u,v,3);r(g,'#ffd97b',u-1,v,2,2)}
+   // A high, split basalt outcrop. The broken silhouette and cool facets read as a solid obstacle.
+   const rows=[
+    '......#####....',
+    '.....#WWWWL#...',
+    '....#WHHHHM#...',
+    '...#WHHHHMD#...',
+    '...#HLHHMMD#...',
+    '..#WLHHHMDD###.',
+    '..#LHHHMDD#WWL#',
+    '..#HHMMD#WHHMD#',
+    '.#LHHMD#LHHMDD#',
+    '.#HHMMD#HHMMDD#',
+    '#LHHMD#HHMMDDB#',
+    '#MMMDD#MMDDDBB#',
+    '###############'
+   ];
+   for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){
+     const face=basalt[rows[j][i]];
+     if(face)r(g,face,x+2*i,y+j*2,2,2)
+   }
   }else if(o.type===0){
    d(g,ink,x+12,y+11,14,11);d(g,'#475066',x+12,y+10,12,9);d(g,'#829591',x+10,y+7,9,6);
    r(g,'#d1d6ac',x+6,y+2,10,3);r(g,'#96ba54',x+3,y,10,3);r(g,'#53576b',x+8,y+10,4,3);
@@ -3641,13 +3768,13 @@ function buttonArt(){
     }
   }
   for(const el of document.querySelectorAll('[data-key]')){
-    const name=el.dataset.key,b=name==='up',w=b?72:46,h=b?52:42;
+    const name=el.dataset.key,b=name==='up',w=b?72:name==='down'?46:64,h=name==='down'?42:52;
     c=panel(el,w,h);
     plate(c,0,0,w,h,pine,5);
     plate(c,2,2,w-4,h-4,b?'#c96323':'#071e28',4);
     plate(c,2,2,w-4,h-9,b?gold:'#35594e',4);
     rect(c,b?'#fff5b4':'#89a789',6,2,w-12,2);
-    c.translate(w/2,h/2-2);if(b)c.scale(1.2,1.2);c.rotate(Math.PI*({left:-.5,right:.5,down:1,up:0}[name]));
+    c.translate(w/2,h/2-2);if(name!=='down')c.scale(1.2,1.2);c.rotate(Math.PI*({left:-.5,right:.5,down:1,up:0}[name]));
     const color=b?pine:cream;
     rect(c,color,-3,-5,6,14);
     for(let i=-9;i<=9;i++)rect(c,color,i,Math.abs(i)-10,1,11-Math.abs(i))
@@ -3688,17 +3815,18 @@ function show(){
   const c=panel($('dialogTitle'),caption.length*6,7);
   text(c,caption,0,0,'#ffcf6a',1,false);
   const manual=touch?'Беги кнопками ← → и прыгай кнопкой ↑. В воде плыви вверх и вниз кнопками ↑ ↓.':'Беги стрелками ← → и прыгай пробелом. В воде используй ↑ и ↓.';
-  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай жемчуг. Ракушка даёт защиту, сердце лечит. Остерегайся рыб и их выстрелов.','Перепрыгивай с треснувших брёвен за '+(f.easy?'1,2':'0,5')+' секунды.','Лёд трескается! Уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
+  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Перепрыгивай с треснувших брёвен за '+(f.easy?'1,2':'0,5')+' секунды.','Лёд трескается! Уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
   $('copy').innerHTML=isHelp?
     '<div id="guide"><p>'+manual+'</p><p><b>Комбо.</b> Прыгай со зверя на зверя, в том числе на белок и пикирующих сов. За серию получишь 5, 10 и 15 очков.</p>'+
-    '<div class="guideRow"><canvas id="helpPoint"></canvas>Ягоды и жемчужины — по 1 очку. Каждая восьмая лечит</div>'+
+    '<div class="guideRow"><canvas id="helpPoint"></canvas>Ягоды и голомянки дают по 1 очку. Каждая восьмая лечит</div>'+
+    '<div class="guideRow"><canvas id="helpAir"></canvas>Баллон пополняет воздух. Без него теряешь сердца</div>'+
     '<div class="guideRow"><canvas id="helpCap"></canvas>Мухомор и ракушка дают защиту на 5 секунд</div>'+
     '<div class="guideRow"><canvas id="helpNut"></canvas>Орех и сердце лечат. При полном здоровье дают 5 очков</div>'+
-    '<div class="guideRow"><canvas id="helpGold"></canvas>Шишка на суше или сундук на дне — 20 очков</div>'+
+    '<div class="guideRow"><canvas id="helpGold"></canvas>Шишка и сундук дают по 20 очков. За все 4 тайника ещё 100 на финише</div>'+
     '<p><b>Трещины?</b> На прыжок 0,5 с. На прогулке — 1,2 с.</p>'+
     '<p><b>Штрафы.</b> Падение −5, последнее сердце −10. На прогулке −2 и −5. Штрафы за одно падение не суммируются.</p>'+
     '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
-    '<p><b>Омуль.</b> Перепрыгивай пни, под ветками пробегай.</p></div>':
+    '<p><b>Омуль.</b> Перепрыгивай камни и пни, под ветками пробегай.</p></div>':
     won||isBoard?'':
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
@@ -3710,9 +3838,9 @@ function show(){
   $('primary').className='option'+(won?' minor':'');
   $('menu').hidden=!won;$('other').hidden=won;
   $('other').textContent=isHelp||isBoard?'Назад':'На заставку';
-  if(isHelp)for(const [id,land,water] of [['Point','berry','pearl'],['Cap','cap','shell'],['Nut','nut','life'],['Gold','gold','chest']]){
-    const el=$('help'+id);el.width=34;el.height=16;
-    const c=el.getContext('2d');Draw.item(c,8,8,land);Draw.item(c,26,8,water)
+  if(isHelp)for(const [id,land,water] of [['Point','berry','golomyanka'],['Air',null,'tank'],['Cap','cap','shell'],['Nut','nut','life'],['Gold','gold','chest']]){
+    const el=$('help'+id);el.width=land?34:16;el.height=16;
+    const c=el.getContext('2d');if(land)Draw.item(c,8,8,land);Draw.item(c,land?26:8,8,water)
   }
   if(won||isBoard)showBoard(won);
   if(!touch&&!isBoard)$(won?'nickname':'primary').focus({preventScroll:true})
@@ -3955,8 +4083,8 @@ function finishView(){
   const points=reward(),copy=$('copy');
   copy.innerHTML='<div id="greeting">Здесь нет принцессы, но есть вкусная еда!<div id="badge">★ '+badge(points)+' ★</div></div>'+
     '<div id="resultBody"><div id="totals">ТВОЙ СЧЁТ<strong>'+points+'</strong><div id="items">'+
-    '<div><canvas id="berryIcon" width="15" height="16" aria-label="Ягоды"></canvas>'+(f.score-f.pearls)+
-    '<canvas id="pearlIcon" width="16" height="16" aria-label="Жемчужины"></canvas>'+f.pearls+'</div>'+
+    '<div><canvas id="berryIcon" width="15" height="16" aria-label="Ягоды"></canvas>'+(f.score-f.golomyankas)+
+    '<canvas id="fishIcon" width="16" height="16" aria-label="Голомянки"></canvas>'+f.golomyankas+'</div>'+
     '<div><canvas id="steakIcon" width="20" height="16" aria-label="Стейки"></canvas>'+f.meat+
     '<canvas id="coneIcon" width="16" height="16" aria-label="Золотые шишки"></canvas>'+f.cones+
     '<canvas id="chestIcon" width="16" height="16" aria-label="Золотые сундуки"></canvas>'+f.chest+'</div>'+
@@ -3966,14 +4094,15 @@ function finishView(){
     '<button type="submit">'+(leagueRun?'Записать в лигу':'Сохранить PNG')+'</button></form><div id="keys" hidden></div><div id="place" role="status"></div>';
   Draw.item($('coneIcon').getContext('2d'),8,8,'gold');
   Draw.berry($('berryIcon').getContext('2d'),7,9,0);
-  Draw.item($('pearlIcon').getContext('2d'),8,8,'pearl');
+  Draw.item($('fishIcon').getContext('2d'),8,8,'golomyanka');
   Draw.item($('chestIcon').getContext('2d'),8,8,'chest');
   Actors.steak($('steakIcon').getContext('2d'),10,14,1,0,'idle');
   const record=journey,entry=leagueRun,place=$('place');
   const line=(label,amount)=>'<div><span>'+label+'</span><b>'+amount+'</b></div>';
-  $('detail').innerHTML=line('Находки и звери',points+(f.penalty||0)-bonusScore(f))+
+  $('detail').innerHTML=line('Сбор и охота',points+(f.penalty||0)-bonusScore(f)-20*(f.cones+f.chest))+
+    line('Тайники '+(f.cones+f.chest)+' × 20','+'+20*(f.cones+f.chest))+
     (f.extraHealth?line('Лишние сердца','+'+f.extraHealth):'')+
-    line('Без урона', '+'+(f.clean*50+f.cleanBoss*75))+line('Тайники '+(f.cones+f.chest)+'/4',f.cones+f.chest===4?'+100':'+0')+
+    line('Без урона', '+'+(f.clean*50+f.cleanBoss*75))+(f.cones+f.chest===4?line('Весь комплект','+100'):'')+
     line('Время '+clockLabel(f.finishTicks),'+'+f.speedBonus)+line('Погоня '+f.meters+' м','+'+Math.floor(f.meters/10))+
     (f.penalty?'<div class="deduction"><span>Падения и гибель</span><b>−'+f.penalty+'</b></div>':'');
   const input=$('nickname'),form=$('register'),submit=form.querySelector('button'),save=$('save');
@@ -4049,7 +4178,7 @@ function showBoard(won){
  }
  if(isBoard==='signup'){
    copy.innerHTML=podiumMarkup()+
-   '<div class="stats">Без урона за уровень <b>+50</b>, за босса <b>+75</b>. Все тайники <b>+100</b>. За скорость <b>до +300</b>. В погоне <b>+1 за 10 м</b>.</div>'+
+   '<div class="stats">Без урона за уровень <b>+50</b>, за босса <b>+75</b>. Тайники по <b>20</b>, все четыре <b>+100</b> на финише. За скорость <b>до +300</b>. В погоне <b>+1 за 10 м</b>.</div>'+
    '<div id="place" role="status">Проверяем попытки…</div>'+
    '<p class="rules">Старт расходует попытку. Введи имя на финише до конца месяца по Иркутску. Имя увидят все.</p>'+
    '<div class="links"><button id="leave">Назад</button><button id="free">Тренировка</button><button id="begin" disabled>Старт</button></div>';
