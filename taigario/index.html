@@ -2978,13 +2978,15 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=16;
+const RULES_VERSION=17;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
   function roll(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const a={age:0,distance:0,velocity:0,hero:classic?159:174,y:218,vy:0,held:false,buffer:0,hit:0,obstacles:[],passedBoughs:[],next:530,flash:0,landed:0};
-  const initial=easy?128:156,top=easy?248:348,accel=easy?2.4:4.8;
+  const rhythm=version>=17,initial=easy?128:156;
+  const top=rhythm?initial*3:easy?248:348,accel=rhythm?(easy?4.6:7.8):easy?2.4:4.8;
+  if(rhythm)a.initial=initial;
   let generated=0;
   a.forks=[];a.prize=0;
   function fork(at,speed){
@@ -3024,11 +3026,55 @@ function createChase(season,easy,version=RULES_VERSION){
     a.next=Math.round(launch+top*(interval+nextLead));
     lead=nextLead;sprint++
   }
+  // From 2× onward each group is built around a specific takeoff, not
+  // just a gap in pixels. Project the whole jump through the speed limit.
+  let pattern='',peakGroups=0;
+  function rhythmGroup(speed,ground){
+    const launch=a.next;
+    a.rapidAt??=launch-speed*.46;
+    const at=t=>{
+      const rising=Math.min(t,(top-speed)/accel);
+      return launch+Math.round(speed*rising+.5*accel*rising*rising+top*(t-rising))
+    };
+    const heat=(speed/initial-2)*.54+.46*(1-1/(1+peakGroups/14));
+    const pressure=heat*(easy?.73:1);
+    if(speed===top)peakGroups++;
+    if(!pattern){
+      const bars=speed<top?['sl','ssl','lsl','lss']:['sslsl','llssl','sssll','lsls','lsslss','sllsl','ssslss'];
+      pattern=bars[Math.floor(roll()*bars.length)]
+    }
+    const long=pattern[0]==='l';pattern=pattern.slice(1);
+    const first=a.obstacles.length;
+    if(long){
+      // The centre block stands above the apex of a tap.
+      ground(at(.145+roll()*.054),2);
+      a.obstacles.push({x:at(.292),w:34,h:50,type:4});
+      ground(at(.522+roll()*.023)-36,1);
+    }else{
+      const early=roll()<.5;
+      ground(at(early?.128:.166),early?0:1);
+      if(early&&roll()<.46+.47*pressure)ground(at(.225),0)
+    }
+    Object.assign(a.obstacles[first],{cue:long?'hold':'tap',takeoff:launch});
+    // Clip a long jump after a short obstacle. At 3×, quick runs of taps
+    // alternate with low boughs and very late, high jumps.
+    const flight=long?.66:.435;
+    let interval;
+    if(roll()<(long?.35:.85)){
+      const branch=flight+.129-.114*pressure+roll()*.036;
+      a.obstacles.push({x:at(branch),w:32,h:180,type:3});
+      interval=branch+38/speed+.168-.139*pressure+roll()*.04
+    }else interval=flight+.2-.17*pressure+roll()*.055;
+    a.next=at(interval)
+  }
   function nextGroup(){
     const speed=Math.min(top,Math.sqrt(initial*initial+2*accel*(a.next-a.hero)));
     const effort=(speed-initial)/(top-initial);
-    if(version>=14&&++generated%11===5){fork(a.next,speed);return}
+    if(version>=14&&++generated%(a.rapidAt==null?11:27)===5){
+      fork(a.next+(a.rapidAt==null?0:Math.round(.45*speed)),speed);return
+    }
     const ground=(x,k)=>a.obstacles.push({x,w:[25,30,20][k],h:[20,24,29][k],type:k});
+    if(rhythm&&speed>=2*initial){rhythmGroup(speed,ground);return}
     if(version>=11&&!easy&&speed===top){sprintGroup(ground);return}
     const type=Math.floor(roll()*3);
     ground(a.next,type);
@@ -3047,6 +3093,7 @@ function createChase(season,easy,version=RULES_VERSION){
       a.next+=Math.ceil(Math.min(top,speed+accel)*interval)
     }
   }
+  let jumpTicks=0,quick=false,pressTime=0;
   a.step=(dt,k,sound)=>{
     a.age+=dt;
     if(a.hit){
@@ -3064,14 +3111,19 @@ function createChase(season,easy,version=RULES_VERSION){
     a.velocity=speed;a.distance+=speed*dt;
     if(k.up&&!a.held)a.buffer=.13;
     a.held=!!k.up;
+    pressTime=k.up?pressTime+dt:0;
     const pos=a.distance+a.hero,deck=a.forks[0];
     if((a.y>=218||deck?.upper&&a.y===180&&a.vy===0)&&a.buffer>0){
-      a.vy=easy?-296:-275;a.buffer=0;sound('jump')
+      quick=pos>=a.rapidAt&&!(deck&&pos>=deck.x-speed*.51&&pos<=deck.end);
+      jumpTicks=0;
+      a.vy=quick?-360:easy?-296:-275;a.buffer=0;sound('jump')
     }
     a.buffer-=dt;
     const prev=a.y;
-    a.vy+=dt*728;a.y+=a.vy*dt;
-    if(a.y>=218){a.y=218;a.vy=0}
+    // A buffered tap must stay short even if the next press has begun.
+    if(quick&&jumpTicks++===16&&pressTime<.133)a.vy=-38;
+    a.vy+=dt*(quick?1080:728);a.y+=a.vy*dt;
+    if(a.y>=218){a.y=218;a.vy=0;quick=false}
     if(deck){
       if(pos>=deck.x&&!deck.entered){
         deck.entered=true;deck.upper=a.y<=180;
@@ -3092,7 +3144,7 @@ function createChase(season,easy,version=RULES_VERSION){
       }
       if(pos>deck.end+240)a.forks.shift()
     }
-    while(!a.obstacles.length||a.next-a.distance<760){
+    while(!a.obstacles.length||a.next-a.distance<(a.rapidAt==null?760:1180)){
       if(modern){nextGroup();continue}
       const type=Math.floor(roll()*3);
       if(!classic){
@@ -5135,7 +5187,7 @@ const Runner=(()=>{
       [[-67,-18,-73,-28],[-62,-18,-67,-28],[-58,-19,-62,-27],[-53,-20,-57,-26]]);
   fin([[-58,14],[-66,23],[-68,27],[-61,27],[-51,24],[-42,17]],[[-60,20,-65,25],[-55,20,-59,25]]);
   fin([[-78,-6],[-85,-15],[-80,-14],[-72,-8]],[]);
-  for(let i=0;i<93;i++){
+  for(let i=7;i<93;i++){
    const h=i<13?R(20*Math.sqrt(1-((13-i)/14)**2)):Math.max(6,R(23*Math.sqrt(Math.max(0,1-((i-39)/52)**2))));
    const base=R((i>66?(i-66)*kick/24:0)+Math.sin(i*.06)*1.5);
    const v=-h+base;
@@ -5158,16 +5210,23 @@ const Runner=(()=>{
   l(g,deep,-29,-7,-32,7,2);l(g,deep,-32,7,-24,14,2);l(g,frost,-30,6,-24,11,2);
   fin([[-35,3],[-42,3],[-57,10+kick],[-59,13+kick],[-54,16+kick],[-45,14+kick],[-36,9]],
       [[-40,5,-55,11+kick],[-40,7,-53,14+kick]]);
-  // Rounded snout, articulated lower lip and a visible tongue.
+  // The cavity stays in shadow as the lower jaw swings down.
   const upper=1-R(jaw*.37),lower=6+R(jaw*.72);
-  for(let i=0;i<=19;i++){
-    const q=i/19,top=R(5+(upper-5)*q),bottom=R(5+(lower-5)*q);
-    r(g,ink,i-18,top-1,1,bottom-top+4);
-    if(i>2)r(g,'#832541',i-18,top+1,1,bottom-top);
-    if(i>7)r(g,'#f57858',i-18,bottom-2,1,3)
+  for(let i=0;i<=17;i++){
+    const q=i/19,top=R(5+(upper-5)*q),bottom=R(6+(lower-6)*q);
+    const gap=i<12?0:R((bottom-top)*.5*Math.sqrt((i-11)/6));
+    if(gap){
+      const mid=R((top+bottom)/2);
+      r(g,ink,i-18,top-1,1,mid-gap-top+2);
+      r(g,ink,i-18,mid+gap,1,bottom-mid-gap+2)
+    }else{
+      r(g,ink,i-18,top-1,1,bottom-top+4);
+      if(bottom-top>3)r(g,'#07182c',i-18,top+1,1,bottom-top-2)
+    }
   }
   if(pose?.mouth)pose.mouth();
-  l(g,ink,-15,9,0,lower+1,4);l(g,frost,-14,9,0,lower+1,2);
+  l(g,ink,-16,7,-8,lower-1,4);l(g,ink,-8,lower-1,0,lower+1,4);
+  l(g,silver,-15,8,-7,lower,2);l(g,frost,-7,lower,0,lower+1,2);
   d(g,ink,1,lower+2,4,3);d(g,frost,1,lower+2,2,1);
   d(g,ink,-4,upper-4,9,6);d(g,teal,-5,upper-4,8,4);
   l(g,ink,-16,3,1,upper-1,3);l(g,silver,-15,2,1,upper-2,2);
@@ -5231,7 +5290,40 @@ const Runner=(()=>{
  function obstacle(g,x,o){
   if(o.type===3)return bough(g,x,o);
   const y=218-o.h;
-  if(o.type===1){
+  if(o.type===4){
+   // A narrow basalt spire with the same facets as the small outcrop.
+   const rows=[
+    '......#####......',
+    '.....#WWWWL#.....',
+    '....#WLLLHHM#....',
+    '....#LHLHHHMD#...',
+    '...#WHHLHHHMD#...',
+    '...#LHHLHHMMD#...',
+    '...#HHHLHMMMD#...',
+    '...#HHHHMMMMD#...',
+    '...#HHLHMMDMD#...',
+    '...#HHLMMMDMD#...',
+    '..#WLHMMMDDMD#...',
+    '..#LHHMMMDDMD#...',
+    '..#LHHMMDDBDD#...',
+    '..#HHMMMDDBDD#...',
+    '..#HHMMMDDBD#WW#.',
+    '..#HHMMDDDB#WLL#.',
+    '.#WWWHMDDDB#LHMD#',
+    '.#WLHMDMDB#LHHMD#',
+    '#WLHHMDMDB#HHMMD#',
+    '#LHHMDMDDB#HMMDDB',
+    '#HHMMMDDDB#HMDDBB',
+    '#HMMDDDBB#HMMDDBB',
+    '#MMMDDDBB#MMDDBB#',
+    '#MDDDDBB#MMDDBBB#',
+    '#################'
+   ];
+   for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){
+     const face=basalt[rows[j][i]];
+     if(face)r(g,face,x+2*i,y+j*2,2,2)
+   }
+  }else if(o.type===1){
    // A high, split basalt outcrop. The broken silhouette and cool facets read as a solid obstacle.
    const rows=[
     '......#####....',
@@ -5315,6 +5407,38 @@ const Runner=(()=>{
      for(let j=0;j<12;j++)Draw.spark(g,R(a.hero+54*Math.cos(j*2.4)),R(135+43*Math.sin(j*2.4)+60*(1-m.flash)),2,j%2?gold:frost)
    }
  }
+ function jumps(g,a,w,f){
+   const pos=a.hero+a.distance;
+   const cues=a.obstacles.filter(o=>o.cue&&o.takeoff>pos-a.velocity*.10);
+   const mark=(x,y,long)=>{
+     const color=long?gold:'#77ffe0';
+     for(let j=0;j<(long?2:1);j++){
+       const v=y+5*j-(long?3:0);
+       l(g,color,x-5,v+4,x,v,2);l(g,color,x,v,x+5,v+4,2)
+     }
+   };
+   for(const o of cues){
+     const x=R(o.takeoff-a.distance);
+     if(x>w+13)break;
+     const hold=o.cue==='hold',near=x<=a.hero+22;
+     plate(g,x-10,198,21,19,near?(hold?'#8f4223':'#106864'):ink);
+     mark(x,204,hold);
+     r(g,hold?gold:'#77ffe0',x-8,216,17,2)
+   }
+   const first=cues[0];
+   if(!first||first.takeoff-pos>1.3*a.velocity)return;
+   const lpad=f.insets?.left||0,safe=w-lpad-(f.insets?.right||0);
+   const y=8+(f.insets?.top||0),x=lpad+Math.max(148,R(safe/2)-48);
+   const hold=first.cue==='hold',color=hold?gold:'#77ffe0';
+   const progress=clamp(1-(first.takeoff-pos)/(a.velocity*.69),0,1);
+   plate(g,x,y,98,25,ink);
+   mark(x+12,y+7,hold);
+   text(g,hold?'ДЕРЖИ':'ТАП',x+43,y+7,color);
+   r(g,'#41606a',x+69,y+5,1,11);
+   if(cues[1]&&cues[1].takeoff-first.takeoff<a.velocity*1.35)mark(x+82,y+7,cues[1].cue==='hold');
+   r(g,'#345464',x+5,y+19,88,3);
+   r(g,color,x+5,y+19,R(progress*88),3)
+ }
  function draw(g,w,f){
   const a=f.chase,b=R(a.distance),t=a.age;
   if(a.hit)return OmulEscape.draw(g,w,f);
@@ -5323,6 +5447,7 @@ const Runner=(()=>{
   bridges(g,w,a,b,t);shadow(g,w,a,t);
   for(const o of a.passedBoughs)obstacle(g,o.x-b,o);
   for(const o of a.obstacles)if(o.x-b<w+60)obstacle(g,o.x-b,o);
+  if(a.rapidAt!=null)jumps(g,a,w,f);
   const x=134+5*Math.sin(t*4),y=190-a.landed*24;
   d(g,'#0c1a21aa',R(x-51),218,43,3);
   // Two small white puffs at ground contact only, clear of the tail.
@@ -5344,8 +5469,11 @@ const Runner=(()=>{
   if(f.insets)g.translate(f.insets.left,f.insets.top);
   plate(g,8,8,99,21);text(g,f.meters+' М',36,15,frost);text(g,'+'+(Math.floor(f.meters/10)+(a.prize||0)),80,15,gold);
   // Three lit chevrons indicate top speed without covering the road.
-  const pace=1+Math.floor((a.velocity-(f.easy?128:156))/(f.easy?60:96));
-  if(a.velocity){
+  const pace=a.initial?Math.floor(a.velocity/a.initial):1+Math.floor((a.velocity-(f.easy?128:156))/(f.easy?60:96));
+  if(a.velocity&&a.initial){
+    plate(g,110,8,33,21,pace===3?'#8b3626':ink);
+    text(g,pace+'×',126,15,pace===3?'#ffea8b':gold)
+  }else if(a.velocity){
     for(let i=0;i<3;i++){
       const u=114+i*9,color=i<pace?(i===2?'#ff8b45':gold):'#445e53';
       l(g,ink,u-1,12,u+3,16,5);l(g,ink,u+3,16,u-1,20,5);
@@ -5357,6 +5485,9 @@ const Runner=(()=>{
    plate(g,R(w/2)-144,57,288,46);text(g,'ОМУЛЬ ВЫШЕЛ НА БЕРЕГ!',w/2,64,gold,2);
    text(g,'ПРЫГАЙ ЧЕРЕЗ ПНИ И КАМНИ',w/2,88,frost)
   }else if(a.age<5){plate(g,R(w/2)-81,38,162,20);text(g,'10 М  +1 ОЧКО',w/2,44,gold)}
+  else if(a.initial&&pace===1&&a.velocity/a.initial>1.79){
+    plate(g,R(w/2)-116,38,232,21);text(g,'2×  ТАП · НИЗКО   ДЕРЖИ · ВЫСОКО',w/2,45,frost)
+  }
   else if(a.forks?.some(z=>z.x-b<w+10&&z.x-b>a.hero&&z.x-b-a.hero<a.velocity*1.1)&&a.age<28){plate(g,R(w/2)-104,38,208,21);text(g,'ПРЫГНИ НАВЕРХ ЗА БОНУСОМ',w/2,45,gold)}
   else if(a.age<(f.easy?14:10)&&a.obstacles.some(o=>o.type===3&&o.x-b>a.hero-30)){
     plate(g,R(w/2)-88,38,176,21);
@@ -5397,7 +5528,76 @@ const PhotoDive=(()=>{
       }
     }
   }
-  function print(c,w,a,t,still){
+  // A separate instant-camera portrait. The flash catches both eyes shut.
+  function portrait(c){
+    const ink='#0b2138',deep='#224966',sea='#307286',teal='#52a29f';
+    const jade='#89c6b7',silver='#b8e3cc',white='#fff6d8';
+    c.save();c.translate(0,35);c.scale(2,2);
+    const box=(color,...args)=>rect(c,color,...args);
+    const dot=(color,...args)=>disk(c,color,...args);
+    const stroke=(color,...args)=>line(c,color,...args);
+    for(let i=0;i<31;i++){
+      box('rgb('+14+','+(154-4*i)+','+(178-3*i)+')',-47,2*i,94,2)
+    }
+    for(let i=0;i<62;i++){
+      for(const [x,w] of [[-30,9],[-18,3],[39,6],[49,2]])box('#b0fff51a',x-i*.43,i,w,1);
+      if(i%3===0)box('#fffad77a',(i*43)%83-44,i%12,2+i%8)
+    }
+    // A swept dorsal fin above the brow.
+    for(let y=1;y<16;y++){
+      const x=-9+R(y*.5),w=6+R(1.3*y);
+      box(ink,x-1,y,w+3,1);
+      if(y>2)box(deep,x+1,y,w-1,1);
+      if(y>3)for(let k=0;k<3;k++)box(teal,x+1+R(k*y*.43),y,1,1)
+    }
+    function both(draw){
+      for(const side of [1,-1]){
+        c.save();c.scale(side,1);draw();c.restore()
+      }
+    }
+    both(()=>{
+      // Fanned pectoral fins with fine mint rays.
+      for(let x=19;x<=43;x++){
+        const k=x-19,y=37+R(k*.29),h=R(18*Math.sqrt(1-(k/25)**2));
+        box(ink,x,y,1,h);
+        if(x<42)box(deep,x,y+2,1,h-4);
+        if(x<41)box(sea,x,y+2,1,3)
+      }
+      stroke(jade,28,42,39,45);stroke(teal,29,46,37,48);stroke(sea,28,49,33,51);
+    });
+    dot(ink,0,39,31,31);dot(deep,0,40,29,30);
+    dot(sea,0,39,27,27);dot(teal,0,41,26,26);
+    dot(jade,0,47,26,23);dot(silver,0,51,24,20);
+    dot(white,0,55,22,14);
+    stroke('#ade8d8',-16,17,-8,13,2);box('#ade8d8',-7,13,6,1);
+    for(const [x,y,w] of [[-9,19,3],[3,15,2],[9,18,3],[-1,21,2],[5,20,1],[-5,17,1]])box(deep,x,y,w,1);
+    both(()=>{
+      stroke(ink,26,35,27,44,2);stroke(ink,27,44,21,51,2);
+      stroke(white,24,39,24,45,2);stroke(white,24,45,20,49,2);
+      // Big folded eyelids and sharply angled brows.
+      dot(ink,18,29,11,11);dot(deep,18,29,9,9);
+      dot(jade,18,30,9,8);dot(silver,18,31,8,7);
+      dot(white,18,32,7,5);
+      stroke(ink,22,25,13,30,2);stroke(ink,13,30,22,35,2);
+      box(ink,12,30,6,2);box(teal,22,29,3,1);
+      box('#ffcc68',20,39,3,1);
+      stroke(ink,8,24,24,16,3);stroke(ink,22,17,27,16,2);
+      stroke('#dcffea',9,23,16,20);
+      box(teal,17,41,3,1);box(teal,20,43,2,1);box(white,14,43,4,1);
+      dot(ink,5,36,1,2);
+      stroke('#e6fbd5',2,33,4,34);
+    });
+    // Pursed, silver-edged lips and a small reflected flash on the snout.
+    dot(ink,0,48,13,7);dot(jade,0,49,11,5);dot(white,0,50,8,3);
+    dot(ink,0,45,13,6);dot(teal,0,44,11,4);dot(silver,0,44,10,3);
+    box(white,-7,42,6,1);dot(ink,0,47,8,2);
+    for(const [x,y,b] of [[-40,9,3],[39,13,2],[34,21,1],[-35,30,2],[42,37,1],[-43,52,1],[32,57,3]]){
+      dot('#91ebef',x,y,b);dot('#207593',x,y,b-1||1);box('#fffde4',x-1,y-b,2,1)
+    }
+    spark(c,-33,17,4,white);spark(c,35,32,3,white);spark(c,16,9,2,white);
+    c.restore()
+  }
+  function print(c,w,a,still){
     const u=smooth((a.exit-76)/38)*smooth((395-a.exit)/36);
     if(!u)return;
     const x=R(w/2);
@@ -5408,13 +5608,7 @@ const PhotoDive=(()=>{
     rect(c,'#fff5d8',-103,26,206,209);
     rect(c,navy,-96,33,192,128);
     c.save();c.beginPath();c.rect(-94,35,188,124);c.clip();
-    // Freeze the pose that was in the frame when the shutter clicked.
-    for(let i=0;i<31;i++){
-      c.fillStyle='rgb('+(15-i%5)+','+(132-3*i)+','+(158-2*i)+')';c.fillRect(-94,35+4*i,188,4)
-    }
-    for(let j=0;j<52;j++)rect(c,'#b4fffe69',(j*43)%183-91,36+(j*13)%121,1+j%2,1);
-    fish(c,6,88+R((a.eye-a.captureY)*.7),2,t,.24+.2*sin(t*4));
-    frame(c,6,88,27,'#edffff');
+    portrait(c);
     c.restore();
     text(c,'БАЙКАЛЬСКИЙ МОНСТР',0,169,navy);
     text(c,'ВПЕРВЫЕ ЗАФИКСИРОВАН',0,184,'#36545a');
@@ -5480,7 +5674,7 @@ const PhotoDive=(()=>{
       c.save();c.globalAlpha=a.flash/22*(f.still?.18:.86);
       rect(c,'#fffde0',0,0,w,270);c.restore()
     }
-    if(win)print(c,w,a,t-exit,f.still)
+    if(win)print(c,w,a,f.still)
   }
   return {draw}
 })();
@@ -6404,13 +6598,13 @@ function show(){
     '<p><b>Бревно треснуло?</b> Прыгай за 0,5 с. На прогулке есть 1,2 с.</p>'+
     '<p><b>Штрафы.</b> Падение −5, гибель −10. На прогулке −2 и −5. Штрафы не суммируются.</p>'+
     '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
-    '<p><b>Омуль.</b> Перепрыгивай камни и пни, под ветками пробегай.</p></div></div>':
+    '<p><b>Омуль.</b> С 2× чередуй касания и удержания. Под ветками беги.</p></div></div>':
     won||isBoard?'':
     pause&&f.room?.hunt?'<p>«Мир-1» · Время тайника остановлено</p><p>Плыви вверх или вниз. Когда глаз в рамке, '+(touch?'нажми на камеру.':'нажми пробел.')+'</p>':
     pause&&f.room?'<p>'+f.room.title+' · '+Math.ceil(f.room.remaining)+' с</p><p>'+(f.room.water?'Плыви за голубыми кристаллами.':f.room.hut?'Прыгни на первую белку и держи вправо.':'Беги по полу или прыгай по уступам. Снизу на них шипы!')+'</p>':
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
-    pause&&f.chase?'<p>Перепрыгивай пни и камни. Под веткой с красной меткой пробеги без прыжка. Каждые 10 м дают очко.</p>':
+    pause&&f.chase?'<p>С 2× прыгай у стрелок. Одна — короткое нажатие, две — удержание. Под ветками пробегай. Каждые 10 м дают очко.</p>':
     pause?'<p>'+manual+'</p><p><b>'+stages[f.stage]+'.</b> '+hints[f.stage]+'</p>':
     (f.lastPenalty?'<p class="deduction">−'+f.lastPenalty+' за потерю последнего сердца</p>':'')+
     '<p>'+(f.stage===BOSS?'Начни бой с полными сердцами.':f.stage===1?'Продолжи с последнего буя.':'Продолжи с последнего привала.')+' '+hints[f.stage]+'</p>';
@@ -7206,7 +7400,7 @@ const Journal=(()=>{
  function record(f){
    const a=f.chase;
    if(last!==a){
-     slot='taigario-ghost-14-'+(f.easy?'walk':'wild');
+     slot='taigario-ghost-'+(f.version>=17?17:14)+'-'+(f.easy?'walk':'wild');
      const saved=read(slot);
      if(saved&&saved.season===f.season&&saved.distance>0&&Number.isFinite(saved.distance)&&typeof saved.y==='string'&&saved.y.length<=54001){
        a.replay={distance:saved.distance,trace:saved.y,y:218,flash:0}
