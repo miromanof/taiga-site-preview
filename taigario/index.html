@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0c2024">
 <title>Тайгарио — пиксельное приключение в кафе «Тайга»</title>
 <meta name="description" content="Пробеги по тайге, переплыви Байкал и перехитри колючего ежа на пути в кафе.">
@@ -16,10 +19,10 @@ body{position:fixed;inset:0;background:radial-gradient(ellipse at center,#1c3e3a
 #safe{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 main{position:absolute;transform-origin:center;overflow:hidden;isolation:isolate;box-shadow:0 0 36px #04141988}
 #screen{display:block;width:100%;height:100%;background:transparent}
-canvas{image-rendering:pixelated;display:block}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 button,a{font:inherit;border:0;background:none;color:inherit;margin:0;padding:0;cursor:pointer;text-decoration:none;position:relative;display:grid;place-items:center}
 button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
-#tools{position:absolute;top:calc(6 * var(--u));right:calc(7 * var(--u));display:flex;gap:calc(3 * var(--u));z-index:3}
+#tools{position:absolute;top:calc(var(--safe-top) + 6 * var(--u));right:calc(var(--safe-right) + 7 * var(--u));display:flex;gap:calc(3 * var(--u));z-index:3}
 #tools button{width:calc(25 * var(--u));height:calc(25 * var(--u))}
 #tools canvas,.pixel canvas{width:100%;height:100%;pointer-events:none}
 @media (hover:hover){button:hover, a:hover{filter:brightness(1.13)}.pixel:hover{transform:translateY(calc(-1 * var(--u)))}}
@@ -49,7 +52,7 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 .win #copy{max-width:none;text-align:center;line-height:1.28}
 .win #actions{margin-top:.92em;gap:1em}
 .win .option{padding:.68em 1.05em}
-#leaders{position:absolute;left:calc(8 * var(--u));top:calc(6 * var(--u));display:flex;align-items:center;gap:.45em;font-size:calc(9 * var(--u));color:#ffe8a6;background:#102b2ce8;padding:.5em .9em .5em .6em;box-shadow:0 .24em #081a1e;border:.17em solid #355552;pointer-events:auto}
+#leaders{position:absolute;left:calc(var(--safe-left) + 8 * var(--u));top:calc(var(--safe-top) + 6 * var(--u));display:flex;align-items:center;gap:.45em;font-size:calc(9 * var(--u));color:#ffe8a6;background:#102b2ce8;padding:.5em .9em .5em .6em;box-shadow:0 .24em #081a1e;border:.17em solid #355552;pointer-events:auto}
 #leaders canvas{width:1.44em;height:1.44em}
 #resultBody{display:grid;grid-template-columns:37% 1fr;gap:1em;margin:.9em auto 0}
 #totals,#ranking{padding:.72em .85em;background:#091f23;box-shadow:0 0 0 .11em #345653}
@@ -59,8 +62,8 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #items>div{display:flex;justify-content:center;align-items:center;gap:.28em}
 #items canvas{height:1.65em;width:auto}
 #items canvas:nth-of-type(n+2){margin-left:.28em}
-#items>div:first-child{font-size:.98em;gap:.23em}
-#items>div:first-child canvas:nth-of-type(n+2){margin-left:.5em}
+#items>div:nth-child(-n+2){display:grid;grid-template-columns:1.65em 2.45em 1.65em 2.45em;gap:.3em;text-align:left}
+#items>div:nth-child(-n+2) canvas{margin:0}
 #ranking{min-width:0}
 #ranking>div{display:grid;align-items:center;grid-template-columns:1.8em 1fr 3em;gap:.25em;padding-top:.36em;text-align:left;white-space:nowrap}
 #ranking>div i{font-style:normal;text-align:center;color:#ffcb54}
@@ -88,11 +91,13 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #dialog.standings #totals{display:none}
 #dialog.standings #ranking{padding:1em 1.6em}
 #dialog.standings #ranking>div{padding:.66em .32em;font-size:1.06em}
-#pad{position:absolute;inset:auto 0 calc(3 * var(--u));display:flex;justify-content:space-between;align-items:center;padding:0 calc(7 * var(--u));pointer-events:none}
+#pad{position:absolute;inset:auto var(--safe-right) calc(2 * var(--u)) var(--safe-left);display:flex;justify-content:space-between;align-items:center;padding:0 calc(7 * var(--u));pointer-events:none}
 #pad div{display:flex;align-items:flex-end;gap:calc(5 * var(--u))}
-#pad button{pointer-events:auto;width:calc(46 * var(--u));height:calc(42 * var(--u));opacity:.93}
-#pad canvas{width:100%;height:100%;pointer-events:none}
-#pad .pressed{opacity:1;filter:brightness(1.19)}
+#pad button{pointer-events:auto;width:calc(46 * var(--u));height:calc(42 * var(--u));transform:none!important;filter:none}
+#pad canvas{width:100%;height:auto;align-self:end;pointer-events:none}
+#pad button canvas+canvas{display:none}
+#pad button.pressed canvas:first-child{display:none}
+#pad button.pressed canvas+canvas{display:block}
 #pad [data-key="left"],#pad [data-key="right"]{width:calc(64 * var(--u));height:calc(52 * var(--u))}
 #pad [data-key="left"]::before,#pad [data-key="right"]::before{content:"";position:absolute;inset:calc(-7 * var(--u)) calc(-2.5 * var(--u)) calc(-3 * var(--u))}
 #pad [data-key="left"]::before{left:calc(-7 * var(--u))}
@@ -101,11 +106,19 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #jump::before{content:"";position:absolute;inset:calc(-9 * var(--u)) calc(-7 * var(--u)) calc(-3 * var(--u)) calc(-10 * var(--u))}
 #sink:not([hidden])+#jump::before{left:calc(-3 * var(--u))}
 #announcer,h1{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden;white-space:nowrap;margin:0}
-#guide{font-size:.94em;line-height:1.26;max-height:calc(168 * var(--u));overflow-y:auto;overscroll-behavior:contain}
+#dialog.instructions{--u:var(--guide-u);font-size:calc(9.4 * var(--u));width:49em;padding:1em 1.25em}
+.instructions #dialogTitle{margin:.1em auto .6em}
+.instructions #copy{max-width:none}
+.instructions #actions{margin-top:.7em}
+#guide{display:grid;grid-template-columns:1fr 1.12fr;gap:.45em 1em;font-size:.94em;line-height:1.3;max-height:calc(185 * var(--u));overflow-y:auto;overscroll-behavior:contain}
+#guide .finds,#guide .tactics{display:flex;flex-direction:column;justify-content:space-between;gap:.55em}
+#guide .tactics{border-left:.15em solid #396258;padding-left:1em}
+#copy #guide p{margin:0}
 #guide,#guide *{touch-action:pan-y}
 #copy .deduction,#copy .deduction b{color:#ff9987}
-.guideRow{display:flex;align-items:center;gap:.65em;color:#a6f3d9;margin:.2em 0}
-.guideRow #helpPoint{width:5.2em}
+.guideRow{display:flex;align-items:center;gap:.65em;color:#a6f3d9}
+.guideRow #helpPoint{height:3.2em}
+#copy #guide .manual{grid-column:1/-1;text-align:center;color:#ffdc81;background:#0b2226;padding:.45em .2em;margin-bottom:.3em}
 .guideRow #helpAir{width:1.6em;margin:0 .9em}
 .guideRow canvas{height:1.6em;width:3.4em;flex:none}
 .win #dialog:not(.standings){padding:.77em 1.16em}
@@ -166,6 +179,8 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #dialog.signup .rules{margin:.5em 0}
 #dialog.signup #begin{background:#ffcb54;color:#15242b;padding-left:1.55em;padding-right:1.55em}
 #dialog.result #resultBody{grid-template-columns:36% minmax(0,1fr);gap:.72em}
+#dialog.result #items{font-size:.88em;gap:0}
+#dialog.result #totals{padding:.32em .45em}
 #dialog.result #resultBody #detail{height:100%;gap:.14em;line-height:1.15;padding:.42em .76em}
 #dialog.result #badge{font-size:.95em}
 #dialog.result #greeting{font-size:.96em}
@@ -177,6 +192,7 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #dialog.result.typing #keys{margin-top:.5em}
 #dialog.result.typing #place{margin-top:.9em}
 #dialog.result #keys button{font-size:1.07em}
+#shade{--u:var(--dialog-u);grid-template-columns:minmax(0,1fr);padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
 </style></head>
 <body>
 <div id="safe"></div>
@@ -799,14 +815,26 @@ const Draw=(()=>{
 return {title,plate,text,spark}})()
 ;
 function fitScreen(box,safe){
-  const turn=safe.width<safe.height,wide=turn?safe.height:safe.width,high=turn?safe.width:safe.height;
-  width=clamp(Math.round(270*wide/high),402,620);
-  scale=Math.min(wide/width,high/270);
-  const a=width*scale,b=270*scale;
-  Object.assign(box.style,{left:safe.left+(safe.width-a)/2+'px',top:safe.top+(safe.height-b)/2+'px',
-    transform:turn?'rotate(90deg)':'none',width:a+'px',height:b+'px'});
+  // The scene goes behind the notch. Only interactive UI and counters need insets.
+  const vw=innerWidth,vh=innerHeight,turn=vw<vh,wide=turn?vh:vw,high=turn?vw:vh;
+  const [left,top,right,bottom]=turn
+    ?[safe.top,vw-safe.right,vh-safe.bottom,safe.left]
+    :[safe.left,safe.top,vw-safe.right,vh-safe.bottom];
+  // Keep the arena used for leaderboard replays separate from the camera.
+  const sceneWidth=clamp(Math.round(270*wide/high),360,750);
+  width=clamp(sceneWidth,402,620);
+  scale=Math.min(wide/sceneWidth,high/270);
+  Object.assign(box.style,{left:turn?vw+'px':'0',top:'0',transformOrigin:'0 0',
+    transform:turn?'rotate(90deg)':'none',width:wide+'px',height:high+'px'});
+  for(const [name,n] of Object.entries({left,top,right,bottom}))
+    box.style.setProperty('--safe-'+name,Math.max(0,n)+'px');
   box.style.setProperty('--u',scale+'px');
-  view.width=width;view.height=270;ctx.imageSmoothingEnabled=false;
+  const unit=Math.min(scale,(high-top-bottom)/268,(wide-left-right)/387);
+  box.style.setProperty('--dialog-u',unit+'px');
+  box.style.setProperty('--guide-u',Math.min(unit,(wide-left-right)/474)+'px');
+  view.width=sceneWidth;view.height=270;ctx.imageSmoothingEnabled=false;
+  return {left:Math.ceil(left*sceneWidth/wide),top:Math.ceil(top*270/high),
+    right:Math.ceil(right*sceneWidth/wide),bottom:Math.ceil(bottom*270/high)}
 }
 
 ;
@@ -826,8 +854,8 @@ function opening(now){
   }else if(motion.matches||now-last<66)return;
   last=now;
   const t=motion.matches?0:(now-start)/1000;
-  Draw.title(ctx,width,270,t);
-  const mid=Math.round(width/2);
+  Draw.title(ctx,view.width,270,t);
+  const mid=Math.round(view.width/2);
   Draw.plate(ctx,mid-48,143,96,23,'#0b2028',4);
   Draw.plate(ctx,mid-46,145,92,17,'#205048',3);
   Draw.text(ctx,'ЗАГРУЗКА',mid-11,150,'#fff4c9');
@@ -2426,7 +2454,9 @@ const Wild=(()=>{
 
 ;
 // Distances in world pixels. Every high bridge can be reached with a running jump.
-const stages=['Тайга','Байкал','Ночной лес','Зимние Саяны','Ёж'];
+const stages=['Тайга','Байкал','Ночной лес','Зимний Аршан','Ёж'];
+// Pickup art varies by map. The replay still counts one point at each location.
+const foodByStage=['berry','golomyanka','buuza','cheburek'];
 const BOSS=4;
 // Map IDs identify scenery, music and physics. The route sets the displayed order.
 const STAGE_ORDER=[0,1,3,2,BOSS];
@@ -2469,7 +2499,7 @@ const Routes=(()=>{
   reefs.push(...deep);
   function init(g,stage){
     const row=(x,y,n=4,d=22)=>{
-      for(let j=0;j<n;j++)g.loot.push({x:x+j*d,y:y-9*Math.sin(Math.PI*j/(n-1)),item:stage===1?'golomyanka':stage===3&&g.version>=11?'buuza':'berry'})
+      for(let j=0;j<n;j++)g.loot.push({x:x+j*d,y:y-9*Math.sin(Math.PI*j/(n-1)),item:foodByStage[stage]})
     };
     g.traps=[];g.sentries=[];g.shots=[];g.grizzly=null;
     g.chain=0;g.shield=0;g.secret=null;
@@ -2751,7 +2781,7 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
   }
   function start(easy=false,season='2026-12'){
     Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
-    g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.buuzy=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
+    g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.buuzy=0;g.chebureki=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
   function resume(){
     if(g.mode==='lost'){
       if(g.stage===BOSS)zone(BOSS);
@@ -3187,13 +3217,14 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
         if(!l.taken&&abs(l.x-p.x)<14&&abs(l.y-p.y+(g.stage===1?10:17))<19){
           const heal=l.item==='nut'||l.item==='life';
           if(g.legacy&&heal&&g.hearts===g.maxHearts)continue;
-          const point=l.item==='berry'||l.item==='golomyanka'||l.item==='buuza';
+          const point=foodByStage.includes(l.item);
           l.taken=true;burst(l.x,l.y,l.item==='golomyanka'?'bubble':'gold',point?5:16);
           if(point)sound(l.item==='golomyanka'?'fishPoint':'pickup');
           else sound(l.item==='gold'||l.item==='chest'?'treasure':heal?'heal':'protect');
           if(point){
             if(l.item==='golomyanka')g.golomyankas++;
             if(l.item==='buuza')g.buuzy++;
+            if(l.item==='cheburek')g.chebureki++;
             if(++g.score%8===0&&g.hearts<g.maxHearts){g.hearts++;tell('+1 сердце',1)}
           }else if(l.item==='gold'){g.cones++;tell('Золотая шишка +20',1.65)}
           else if(l.item==='chest'){g.chest++;tell('Золотой сундук +20',1.65)}
@@ -3349,6 +3380,19 @@ const Draw=(()=>{
     }
   }
   const sprites={
+    cheburek:[
+      '............###',
+      '.........###87#',
+      '......###88775#',
+      '...###88775684#',
+      '.##88776866675#',
+      '#8876686666554#',
+      '#756865665576#.',
+      '.#67666655754#.',
+      '..#567557654#..',
+      '...#4577544#...',
+      '....#######....'
+    ],
     buuza:[
       '.....#####.....',
       '....#QQWWQ#....',
@@ -3453,7 +3497,12 @@ const Draw=(()=>{
   function item(g,x,y,kind,t=0){
     x=R(x);y=R(y);
     if(kind==='berry')return berry(g,x,y,t);
-    if(kind==='buuza'){
+    if(kind==='cheburek'){
+      if(t){
+        disk(g,'#ffb13c35',x,y,10,7);
+        if(sin(t*3+x*.15)>.86)spark(g,x+3,y-6,2)
+      }
+    }else if(kind==='buuza'){
       if(t){
         disk(g,'#ffb13c38',x,y,10,8);
         for(let i=0;i<2;i++){
@@ -3490,7 +3539,7 @@ const Draw=(()=>{
       disk(g,glow,x,y,11+R(2*sin(t*4)));
       spark(g,x+R(10*cos(3*t)),y+R(9*sin(3*t)),kind==='gold'||kind==='chest'?3:1,light)
     }
-    const top=kind==='tank'?8:7;
+    const top=kind==='tank'?8:kind==='cheburek'?5:7;
     sprites[kind].forEach((row,j)=>{
       for(let i=0;i<row.length;i++)if(row[i]!=='.')rect(g,pigment[row[i]],x+i-7,y+j-top)
     })
@@ -3573,10 +3622,15 @@ const Draw=(()=>{
     }
   }
   function hud(g,w,f){
+    const pad=f.insets;
+    if(pad){
+      g.save();g.translate(pad.left,pad.top);
+      w-=pad.left+pad.right
+    }
     plate(g,7,8,135,21);
-    for(let j=0;j<f.maxHearts;j++)heart(g,12+j*(f.easy?8:11),15,j<f.hearts);
-    item(g,66,18,f.stage===1?'golomyanka':f.stage===3?'buuza':'berry');text(g,String(f.score).padStart(2,'0'),76,15,light,1,false);
-    Actors.steak(g,110,24,1,f.time,'idle');text(g,String(f.meat),124,15,light,1,false);
+    for(let j=0;j<f.maxHearts;j++)heart(g,11+j*(f.easy?9:11),15,j<f.hearts);
+    item(g,75,18,foodByStage[f.stage]||'berry');text(g,String(f.score).padStart(2,'0'),85,15,light,1,false);
+    Actors.steak(g,114,24,1,f.time,'idle');text(g,String(f.meat),127,15,light,1,false);
     // The top row still counts pickups, including the eighth pickup that heals.
     const score=tallyPoints(f),penalty=f.lastPenalty&&f.time<f.penaltyUntil;
     plate(g,7,32,51,18,'#10252bf5');
@@ -3599,11 +3653,11 @@ const Draw=(()=>{
       if(f.shield>0){item(g,x,63,f.stage===1?'shell':'cap');text(g,''+Math.ceil(f.shield),x+14,59,ivory)}
     }
     const boss=f.stage===BOSS,s=stages[f.stage];
-    const width=R(min(138,w-198)),x=R((w-width)/2)+22;
+    const width=R(min(138,w-242)),x=R((w-width)/2)+27;
     plate(g,x,8,width,21);
     if(boss){
       text(g,s,x+14,15,amber);
-      for(let j=0;j<(f.easy?5:10);j++)heart(g,x+32+j*10.6,15,j<f.boss.life)
+      for(let j=0;j<(f.easy?5:10);j++)heart(g,x+28+j*(width-41)/9,15,j<f.boss.life)
     }else{
       text(g,f.level+' · '+s,x+width/2,12);
       rect(g,'#375252',x+8,22,width-16,3);rect(g,amber,x+8,22,max(1,(width-16)*f.player.x/(f.end-27)),3)
@@ -3621,14 +3675,22 @@ const Draw=(()=>{
       }
       text(g,Math.ceil(f.air)+' С',x+width-16,37,col)
     }
-    const intro=['Прыгай на зверей сверху','Лови голомянок · бери жёлтые баллоны','Берегись сов · прыгай по брёвнам','Собирай буузы · берегись льда'][f.stage];
+    const intro=['Прыгай на зверей сверху','Лови голомянок · бери жёлтые баллоны','Собирай буузы · берегись сов','Собирай чебуреки · берегись льда'][f.stage];
     const line=f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
     if(line){const size=line.length*6+18,top=f.stage===1?(size<=w-291?238:53):38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
+    if(pad)g.restore()
+  }
+  // A wider camera can see past the arena. Keep the fight centred and
+  // the camera flush with both ends of a scrolling route.
+  function camera(f,w){
+    if(f.end<=w)return R((f.end-w)/2);
+    if(w===f.width)return R(f.cam);
+    return R(clamp(f.cam*(f.end-w)/max(1,f.end-f.width),0,f.end-w))
   }
   function world(g,w,f,t){
     if(f.chase)return Runner.draw(g,w,f);
     if(f.mode==='won'||f.mode==='walkout')return OmulEscape.home(g,w,f,t);
-    const {stage,cam,player:p}=f,offset=R(cam),water=stage===1;
+    const {stage,player:p}=f,offset=camera(f,w),water=stage===1;
     g.save();
     if(f.shake>0)g.translate(R(sin(t*130)*1.5),R(sin(t*91)*1.5));
     const wild=stage===2||stage===3;
@@ -3765,7 +3827,7 @@ const Draw=(()=>{
       g.globalAlpha=1-f.age/.33;rect(g,water?'#78d2d7':stage===2?'#253157':stage===3?'#d7f0ff':'#ffe6ad',0,0,w,270);g.globalAlpha=1
     }
   }
-  return {title,world,text,plate,berry,item,lodge,spark,confetti}
+  return {title,world,text,plate,berry,item,lodge,spark,confetti,camera}
 })();
 
 ;
@@ -3950,6 +4012,8 @@ const Runner=(()=>{
   d(g,'#09182788',a.hero,218,11,2);
   Actors.hero(g,a.hero,R(a.y),1,t,a.y<218?'jump':a.velocity?'run':'idle');
   omul(g,x,y,t*13,Math.max(0,Math.sin(t*4)));
+  g.save();
+  if(f.insets)g.translate(f.insets.left,f.insets.top);
   plate(g,8,8,99,21);text(g,f.meters+' М',36,15,frost);text(g,'+'+Math.floor(f.meters/10),80,15,gold);
   // Three lit chevrons indicate top speed without covering the road.
   const pace=1+Math.floor((a.velocity-(f.easy?128:156))/(f.easy?60:96));
@@ -3960,6 +4024,7 @@ const Runner=(()=>{
       l(g,color,u,13,u+4,17,3);l(g,color,u+4,17,u,21,3)
     }
   }
+  g.restore();
   if(a.age<2){
    plate(g,R(w/2)-144,57,288,46);text(g,'ОМУЛЬ ВЫШЕЛ НА БЕРЕГ!',w/2,64,gold,2);
    text(g,'ПРЫГАЙ ЧЕРЕЗ ПНИ И КАМНИ',w/2,88,frost)
@@ -4113,7 +4178,7 @@ const OmulReveal=(()=>{
       if(t<end)wave(g,w,t);
       return
     }
-    const cam=R(f.cam),left=f.player.x-cam;
+    const cam=Draw.camera(f,w),left=f.player.x-cam;
     const land=clamp(left+Math.sign(f.player.vx)*34,w*.43,w*.71);
     const flight=fraction(t,0,.89);
     const reveal=ease(t,peek,scare+.08);
@@ -4503,18 +4568,30 @@ function playSound(key,chain=1,offset=0){
   }else src.start(now,offset)
 }
 function fitScreen(box,safe){
-  const turn=safe.width<safe.height,wide=turn?safe.height:safe.width,high=turn?safe.width:safe.height;
-  width=clamp(Math.round(270*wide/high),402,620);
-  scale=Math.min(wide/width,high/270);
-  const a=width*scale,b=270*scale;
-  Object.assign(box.style,{left:safe.left+(safe.width-a)/2+'px',top:safe.top+(safe.height-b)/2+'px',
-    transform:turn?'rotate(90deg)':'none',width:a+'px',height:b+'px'});
+  // The scene goes behind the notch. Only interactive UI and counters need insets.
+  const vw=innerWidth,vh=innerHeight,turn=vw<vh,wide=turn?vh:vw,high=turn?vw:vh;
+  const [left,top,right,bottom]=turn
+    ?[safe.top,vw-safe.right,vh-safe.bottom,safe.left]
+    :[safe.left,safe.top,vw-safe.right,vh-safe.bottom];
+  // Keep the arena used for leaderboard replays separate from the camera.
+  const sceneWidth=clamp(Math.round(270*wide/high),360,750);
+  width=clamp(sceneWidth,402,620);
+  scale=Math.min(wide/sceneWidth,high/270);
+  Object.assign(box.style,{left:turn?vw+'px':'0',top:'0',transformOrigin:'0 0',
+    transform:turn?'rotate(90deg)':'none',width:wide+'px',height:high+'px'});
+  for(const [name,n] of Object.entries({left,top,right,bottom}))
+    box.style.setProperty('--safe-'+name,Math.max(0,n)+'px');
   box.style.setProperty('--u',scale+'px');
-  view.width=width;view.height=270;ctx.imageSmoothingEnabled=false;
+  const unit=Math.min(scale,(high-top-bottom)/268,(wide-left-right)/387);
+  box.style.setProperty('--dialog-u',unit+'px');
+  box.style.setProperty('--guide-u',Math.min(unit,(wide-left-right)/474)+'px');
+  view.width=sceneWidth;view.height=270;ctx.imageSmoothingEnabled=false;
+  return {left:Math.ceil(left*sceneWidth/wide),top:Math.ceil(top*270/high),
+    right:Math.ceil(right*sceneWidth/wide),bottom:Math.ceil(bottom*270/high)}
 }
 function resize(){
   f.still=motion.matches;
-  fitScreen($('box'),$('safe').getBoundingClientRect());
+  f.insets=fitScreen($('box'),$('safe').getBoundingClientRect());
   f.width=width;
   if(f.stage===BOSS&&f.mode!=='title'){
     if(f.end<width&&f.mode==='won'){
@@ -4527,6 +4604,41 @@ function resize(){
 }
 function panel(el,w,h){
   const c=el.querySelector('canvas');c.width=w;c.height=h;return c.getContext('2d')
+}
+// Draw arrows on a two-pixel grid. Fractional canvas transforms soften their edges.
+function arrowKey(c,key,w,h,pressed){
+  const jump=key==='up',small=key==='down',y=pressed?4:0;
+  const ink='#0b1c25',face=jump?'#ffcd51':pressed?'#497c68':'#29544e';
+  const rim=jump?'#ff922d':'#193538',light=jump?'#fff5b4':'#81ad8a';
+  const bevel=jump?'#ffdf76':'#3e7160';
+  const slab=(x,y,w,h,fill)=>{
+    rect(c,fill,x+6,y,w-12,h);
+    rect(c,fill,x+3,y+2,w-6,h-4);
+    rect(c,fill,x,y+5,w,h-10)
+  };
+  slab(0,y,w,h-y,ink);
+  slab(3,y+2,w-6,h-y-5,jump?'#af4823':'#10292c');
+  slab(3,y+2,w-6,h-10,rim);
+  slab(3,y+2,w-6,h-12,bevel);
+  slab(5,y+4,w-10,h-16,face);
+  rect(c,light,9,y+2,w-18,2);rect(c,light,6,y+4,4,2);
+  rect(c,light,4,y+7,2,5);
+  const arrow=(drop,color)=>{
+    const r=small?5:6,stem=small?1:2;
+    for(let i=0;i<2*r;i++){
+      const a=i<=r?i:stem;
+      const x=w/2-2*a-1,cy=h/2+y-4+drop;
+      if(key==='up'||key==='down'){
+        const row=key==='up'?i:2*r-1-i;
+        rect(c,color,x,cy+2*(row-r),4*a+2,2)
+      }else{
+        const col=key==='left'?i:2*r-1-i;
+        rect(c,color,w/2+2*(col-r),cy-2*a-1,2,4*a+2)
+      }
+    }
+  };
+  arrow(2,jump?'#ffed93':'#102f33');
+  arrow(0,jump?'#102930':'#fff1c1')
 }
 function buttonArt(){
   const pine='#10272b',cream='#fff0bb',gold='#ffd057';
@@ -4541,7 +4653,8 @@ function buttonArt(){
   c=panel($('help'),86,21);plate(c,0,0,86,21,pine);plate(c,1,1,84,17,'#245046');
   text(c,'КАК ИГРАТЬ',43,6,cream);
   for(const name of ['sound','music','full','pause']){
-    c=panel($(name),25,25);plate(c,0,1,25,23,pine);plate(c,2,2,21,19,'#204340');
+    c=panel($(name),25,25);plate(c,0,0,25,25,'#0b1c25');plate(c,2,2,21,20,'#142e32');
+    plate(c,2,2,21,18,'#29544e',2);rect(c,'#81ad8a',5,2,15);
     if(name==='pause'){
       rect(c,cream,8,7,3,10);rect(c,cream,14,7,3,10)
     }else if(name==='music'){
@@ -4562,16 +4675,11 @@ function buttonArt(){
     }
   }
   for(const el of document.querySelectorAll('[data-key]')){
-    const name=el.dataset.key,b=name==='up',w=b?72:name==='down'?46:64,h=name==='down'?42:52;
-    c=panel(el,w,h);
-    plate(c,0,0,w,h,pine,5);
-    plate(c,2,2,w-4,h-4,b?'#c96323':'#071e28',4);
-    plate(c,2,2,w-4,h-9,b?gold:'#35594e',4);
-    rect(c,b?'#fff5b4':'#89a789',6,2,w-12,2);
-    c.translate(w/2,h/2-2);if(name!=='down')c.scale(1.2,1.2);c.rotate(Math.PI*({left:-.5,right:.5,down:1,up:0}[name]));
-    const color=b?pine:cream;
-    rect(c,color,-3,-5,6,14);
-    for(let i=-9;i<=9;i++)rect(c,color,i,Math.abs(i)-10,1,11-Math.abs(i))
+    const name=el.dataset.key,b=name==='up',w=b?72:name==='down'?46:64,h=name==='down'?42:46;
+    arrowKey(panel(el,w,h),name,w,h,false);
+    const pressed=el.querySelector('canvas+canvas')||el.appendChild(document.createElement('canvas'));
+    pressed.width=w;pressed.height=h;
+    arrowKey(pressed.getContext('2d'),name,w,h,true)
   }
 }
 function release(){
@@ -4586,7 +4694,7 @@ function controls(){
 function show(){
   const mode=f.mode,title=mode==='title',won=mode==='won',pause=mode==='paused',lost=mode==='lost';
   const modal=isBoard||isHelp||won||pause||lost;
-  $('dialog').className=isBoard?'standings '+isBoard:won?'result':'';
+  $('dialog').className=isBoard?'standings '+isBoard:won?'result':isHelp?'instructions':'';
   activeMode=mode+f.stage+!!f.chase;music();if(mode!=='playing')release();
   $('cover').hidden=!title||modal;$('tips').hidden=!title||modal||touch;
   $('tools').hidden=modal||mode==='walkout'||mode==='falling';$('pause').hidden=title;
@@ -4608,19 +4716,20 @@ function show(){
   $('dialogTitle').setAttribute('aria-label',caption);
   const c=panel($('dialogTitle'),caption.length*6,7);
   text(c,caption,0,0,'#ffcf6a',1,false);
-  const manual=touch?'Беги кнопками ← → и прыгай кнопкой ↑. В воде плыви вверх и вниз кнопками ↑ ↓.':'Беги стрелками ← → и прыгай пробелом. В воде используй ↑ и ↓.';
-  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Перепрыгивай с треснувших брёвен за '+(f.easy?'1,2':'0,5')+' секунды.','Собирай буузы, уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
+  const manual='← → Бег &nbsp; · &nbsp; '+(touch?'↑':'Пробел')+' Прыжок &nbsp; · &nbsp; ↑ ↓ Плавание';
+  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Собирай буузы. С треснувшего бревна успей спрыгнуть за '+(f.easy?'1,2':'0,5')+' секунды.','Собирай чебуреки, уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
   $('copy').innerHTML=isHelp?
-    '<div id="guide"><p>'+manual+'</p><p><b>Комбо.</b> Прыгай со зверя на зверя, в том числе на белок и пикирующих сов. За серию получишь 5, 10 и 15 очков.</p>'+
-    '<div class="guideRow"><canvas id="helpPoint"></canvas>Ягоды, голомянки и буузы дают по 1 очку. Каждая восьмая лечит</div>'+
-    '<div class="guideRow"><canvas id="helpAir"></canvas>Баллон пополняет воздух. Без него теряешь сердца</div>'+
-    '<div class="guideRow"><canvas id="helpCap"></canvas>Мухомор и ракушка дают защиту на 5 секунд</div>'+
-    '<div class="guideRow"><canvas id="helpNut"></canvas>Орех и сердце лечат. При полном здоровье дают 5 очков</div>'+
-    '<div class="guideRow"><canvas id="helpGold"></canvas>Шишка и сундук дают по 20 очков. За все 4 тайника ещё 100 на финише</div>'+
-    '<p><b>Трещины?</b> На прыжок 0,5 с. На прогулке — 1,2 с.</p>'+
-    '<p><b>Штрафы.</b> Падение −5, последнее сердце −10. На прогулке −2 и −5. Штрафы за одно падение не суммируются.</p>'+
-    '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
-    '<p><b>Омуль.</b> Перепрыгивай камни и пни, под ветками пробегай.</p></div>':
+    '<div id="guide"><p class="manual">'+manual+'</p><div class="finds">'+
+    '<div class="guideRow"><canvas id="helpPoint" aria-label="Ягоды, голомянки, чебуреки и буузы"></canvas><span>Еда даёт по 1 очку.<br>Каждые 8 порций вернут сердце.</span></div>'+
+    '<div class="guideRow"><canvas id="helpAir"></canvas>Баллон пополняет воздух. Без воздуха теряешь сердца.</div>'+
+    '<div class="guideRow"><canvas id="helpCap"></canvas>Мухомор и ракушка защищают на 5 секунд.</div>'+
+    '<div class="guideRow"><canvas id="helpNut"></canvas>Орех и сердце лечат. При полном здоровье дают 5 очков.</div>'+
+    '<div class="guideRow"><canvas id="helpGold"></canvas>По 20 очков за тайник. За все четыре ещё 100 на финише.</div></div>'+
+    '<div class="tactics"><p><b>Комбо.</b> Прыгай со зверя на зверя за 5, 10 и 15 очков. Белки и совы в пике тоже в счёт.</p>'+
+    '<p><b>Бревно треснуло?</b> Прыгай за 0,5 с. На прогулке есть 1,2 с.</p>'+
+    '<p><b>Штрафы.</b> Падение −5, гибель −10. На прогулке −2 и −5. Штрафы не суммируются.</p>'+
+    '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
+    '<p><b>Омуль.</b> Перепрыгивай камни и пни, под ветками пробегай.</p></div></div>':
     won||isBoard?'':
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
@@ -4633,9 +4742,12 @@ function show(){
   $('menu').hidden=!won;$('other').hidden=won;
   $('other').textContent=isHelp||isBoard?'Назад':'На заставку';
   if(isHelp)for(const [id,land,water] of [['Point','berry','golomyanka'],['Air',null,'tank'],['Cap','cap','shell'],['Nut','nut','life'],['Gold','gold','chest']]){
-    const el=$('help'+id);el.width=id==='Point'?52:land?34:16;el.height=16;
+    const el=$('help'+id);el.width=land?34:16;el.height=id==='Point'?32:16;
     const c=el.getContext('2d');if(land)Draw.item(c,8,8,land);Draw.item(c,land?26:8,8,water);
-    if(id==='Point')Draw.item(c,44,9,'buuza')
+    if(id==='Point'){
+      Draw.item(c,8,24,'cheburek');
+      Draw.item(c,26,25,'buuza')
+    }
   }
   if(won||isBoard)showBoard(won);
   if(!touch&&!isBoard)$(won?'nickname':'primary').focus({preventScroll:true})
@@ -4737,11 +4849,12 @@ window.addEventListener('blur',leave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();music();previous=0});
 window.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('resize',resize);
+if(window.ResizeObserver)new ResizeObserver(resize).observe($('safe'));
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('#cardPreview'))e.preventDefault()});
 function paint(){
-  if(f.mode==='title')Draw.title(ctx,width,270,motion.matches?0:clock);
-  else if(f.chase?.reveal)OmulReveal.draw(ctx,width,f);
-  else Draw.world(ctx,width,f,f.mode==='won'?clock:f.time)
+  if(f.mode==='title')Draw.title(ctx,view.width,270,motion.matches?0:clock);
+  else if(f.chase?.reveal)OmulReveal.draw(ctx,view.width,f);
+  else Draw.world(ctx,view.width,f,f.mode==='won'?clock:f.time)
 }
 function frame(ms){
   const dt=previous?clamp((ms-previous)/1000,0,.08):0;previous=ms;clock+=dt;
@@ -4877,8 +4990,9 @@ function finishView(){
   const points=reward(),copy=$('copy');
   copy.innerHTML='<div id="greeting">Здесь нет принцессы, но есть вкусная еда!<div id="badge">★ '+badge(points)+' ★</div></div>'+
     '<div id="resultBody"><div id="totals">ТВОЙ СЧЁТ<strong>'+points+'</strong><div id="items">'+
-    '<div><canvas id="berryIcon" width="15" height="16" aria-label="Ягоды"></canvas>'+(f.score-f.golomyankas-(f.buuzy||0))+
-    '<canvas id="fishIcon" width="16" height="16" aria-label="Голомянки"></canvas>'+f.golomyankas+
+    '<div><canvas id="berryIcon" width="15" height="16" aria-label="Ягоды"></canvas>'+(f.score-f.golomyankas-(f.buuzy||0)-(f.chebureki||0))+
+    '<canvas id="fishIcon" width="16" height="16" aria-label="Голомянки"></canvas>'+f.golomyankas+'</div>'+
+    '<div><canvas id="cheburekIcon" width="16" height="16" aria-label="Чебуреки"></canvas>'+(f.chebureki||0)+
     '<canvas id="buuzaIcon" width="16" height="16" aria-label="Буузы"></canvas>'+(f.buuzy||0)+'</div>'+
     '<div><canvas id="steakIcon" width="20" height="16" aria-label="Стейки"></canvas>'+f.meat+
     '<canvas id="coneIcon" width="16" height="16" aria-label="Золотые шишки"></canvas>'+f.cones+
@@ -4889,6 +5003,7 @@ function finishView(){
     '<button type="submit">'+(leagueRun?'Записать в лигу':'Сохранить PNG')+'</button></form><div id="keys" hidden></div><div id="place" role="status"></div>';
   Draw.item($('coneIcon').getContext('2d'),8,8,'gold');
   Draw.berry($('berryIcon').getContext('2d'),7,9,0);
+  Draw.item($('cheburekIcon').getContext('2d'),8,8,'cheburek');
   Draw.item($('buuzaIcon').getContext('2d'),8,9,'buuza');
   Draw.item($('fishIcon').getContext('2d'),8,8,'golomyanka');
   Draw.item($('chestIcon').getContext('2d'),8,8,'chest');
