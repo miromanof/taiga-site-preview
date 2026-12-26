@@ -134,13 +134,8 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #pad.running{justify-content:flex-end}
 #pad.running div:first-child{display:none}
 #dialog.standings{width:min(37em,93%)}
-#dialog .paths{display:grid;grid-template-columns:1fr 1fr;gap:.85em;margin:.9em auto}
-.paths section{display:flex;flex-direction:column;justify-content:space-between;background:#0b2226;padding:1em .82em;border:2px solid #477962;text-align:left;gap:.55em}
-.paths section+section{border-color:#b78341}
-.paths p,.rules{font-size:.92em;line-height:1.55}
-.paths h3{margin:0;color:#9be6bb;font-size:1.1em}
-.paths section+section h3{color:#ffcb54}
-#dialog .paths button,.links button,.result #actions>*{font-size:.94em;padding:.6em .84em}
+.rules{font-size:.92em;line-height:1.55}
+.links button,.result #actions>*{font-size:.94em;padding:.6em .84em}
 .links{display:flex;justify-content:center;align-items:center;gap:1em;margin-top:1.1em}
 .honors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;margin:.9em 0}
 .honors>div{display:flex;align-items:center;text-align:left;gap:.77em;padding:.6em;border:2px solid #37544e;background:#0a2328;font-size:.84em;line-height:1.4;color:#b1ccbf}
@@ -184,10 +179,45 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #rows article:nth-child(2) i{color:#c3dfe9}
 #rows article:nth-child(3) i{color:#ffa36a}
 #rows article.vacant span,#rows article.vacant b{color:#a7c7bf}
-#dialog.signup #podium{padding:.78em 1.6em}
-#dialog.signup .stats{margin:.65em 0}
-#dialog.signup .rules{margin:.5em 0}
-#dialog.signup #begin{background:#ffcb54;color:#15242b;padding-left:1.55em;padding-right:1.55em}
+#dialog.modes{width:min(43em,94%);padding:.94em 1.18em 1.27em;font-size:.95em}
+#dialog.modes #dialogTitle{margin:.14em auto .9em}
+.modes #leave{position:absolute;left:.48em;top:0;width:3.7em;height:3.32em}
+.modes #leave span{background:#ffe5a0;width:1.53em;height:1.28em;clip-path:polygon(0 40%,15% 40%,15% 20%,30% 20%,30% 0,45% 0,45% 25%,32% 25%,32% 38%,100% 38%,100% 62%,32% 62%,32% 75%,45% 75%,45% 100%,30% 100%,30% 80%,15% 80%,15% 60%,0 60%)}
+.paths,.modeActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.76em}
+.paths .path{display:flex;flex-direction:column;align-items:stretch;color:#ffefcd;border:.2em solid #426661;background:#0b2226;box-shadow:0 .2em #07191b;transform:none!important;min-width:0}
+.path canvas{width:100%;height:auto;pointer-events:none}
+.path strong{font-size:1.12em;margin-top:.37em;font-weight:600;white-space:nowrap}
+.path span{font-size:.91em;color:#bedbd3;margin:.12em 0 .58em}
+.path[aria-checked=true]{border-color:#ffce58;color:#ffda78;background:#244942}
+.path[aria-checked=true] span{color:#fff1cf}
+.path::before,.path::after{content:"";position:absolute;top:.4em;right:.4em;width:1.55em;height:1.55em}
+.path::before{background:#0b2226;box-shadow:inset 0 0 0 .14em #cde2cf,0 0 0 .12em #0b2226}
+.path[aria-checked=true]::before{background:#ffce58;box-shadow:0 0 0 .13em #0b2226}
+.path[aria-checked=true]::after{background:#112e2c;clip-path:polygon(12% 46%,26% 46%,26% 57%,38% 57%,38% 44%,51% 44%,51% 31%,64% 31%,64% 18%,88% 18%,88% 42%,76% 42%,76% 55%,63% 55%,63% 68%,50% 68%,50% 81%,26% 81%,26% 68%,12% 68%)}
+#modeDetails{height:8.1em;display:flex;align-items:stretch;gap:1em;margin:.82em 0;color:#d0e6dc}
+.modeNote,.leagueIntro{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.56em;flex:1}
+.modeNote{padding:0 2em;line-height:1.54}
+#dialog .modeNote b,#dialog .leagueIntro b{color:#9fe6bf;font-size:1.05em}
+.leagueIntro{gap:.22em;line-height:1.38}
+.leagueIntro span{font-size:.93em}
+.leagueIntro #place{margin:0;white-space:normal}
+#leagueRules{color:#ffda80;padding:.42em .6em;font-size:.95em;text-decoration:underline;text-underline-offset:.2em}
+#modeDetails #podium{width:48%;min-width:0;padding:.58em .76em}
+#modeDetails #period{line-height:1.44}
+#modeDetails #podium #rows{margin-top:.34em}
+#modeDetails #rows article{height:1.75em;padding:0}
+#modeDetails #rows article span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#modeDetails #period .board-retry{padding:.12em .2em;font-size:.88em}
+#modeDetails #rows[aria-busy=true]{display:grid}
+#modeDetails #rows[aria-busy=true] i{height:1.75em;border-top:.1em solid #224441;display:flex;align-items:center;justify-content:space-between;padding:0 .4em}
+#modeDetails #rows[aria-busy=true] i::before,#modeDetails #rows[aria-busy=true] i::after{content:"";height:.55em;background:#1a3b3e;width:44%}
+#modeDetails #rows[aria-busy=true] i::after{width:17%}
+.modeActions{align-items:center}
+.modeActions button:not(.option){padding:.77em 0;color:#ffecbe;border:.15em solid #47776a;background:#1a3b38}
+.modeActions #begin{display:flex;justify-content:center;align-items:center;gap:.65em;font-size:1.22em;padding:.69em .4em}
+#begin::before{content:"";width:.83em;height:1em;background:currentColor;clip-path:polygon(0 0,25% 0,25% 13%,50% 13%,50% 26%,75% 26%,75% 39%,100% 39%,100% 61%,75% 61%,75% 74%,50% 74%,50% 87%,25% 87%,25% 100%,0 100%)}
+.leagueInfo{text-align:left;line-height:1.6}
+#copy .leagueInfo p{margin:1em 0}
 #dialog.result #resultBody{grid-template-columns:36% minmax(0,1fr);gap:.72em}
 #dialog.result #items{font-size:.88em;gap:0}
 #dialog.result #totals{padding:.32em .45em}
@@ -5912,7 +5942,7 @@ function show(){
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
     return
   }
-  const caption=isBoard?({medals:'ДОСТИЖЕНИЯ',modes:'ВЫБЕРИ ПУТЬ',signup:'ДИКАЯ ЛИГА',legends:'ЛЕГЕНДЫ ТАЙГИ',top:'ДИКАЯ ЛИГА'})[isBoard]:isHelp===2?'СЕКРЕТЫ ТАЙГИ':isHelp?'КАК ИГРАТЬ':won?'ТАЙГАРИО!':pause?'ПАУЗА':'ЕЩЁ ПОПЫТКУ';
+  const caption=isBoard?({medals:'ДОСТИЖЕНИЯ',modes:'ВЫБЕРИ РЕЖИМ',rules:'ПРАВИЛА ЛИГИ',legends:'ЛЕГЕНДЫ ТАЙГИ',top:'ДИКАЯ ЛИГА'})[isBoard]:isHelp===2?'СЕКРЕТЫ ТАЙГИ':isHelp?'КАК ИГРАТЬ':won?'ТАЙГАРИО!':pause?'ПАУЗА':'ЕЩЁ ПОПЫТКУ';
   $('dialogTitle').setAttribute('aria-label',caption);
   const c=panel($('dialogTitle'),caption.length*6,7);
   text(c,caption,0,0,'#ffcf6a',1,false);
@@ -5962,10 +5992,12 @@ function show(){
   if(won||isBoard)showBoard(won);
   if(!touch&&!isBoard)$(won?'nickname':'primary').focus({preventScroll:true})
 }
-function selectMode(){bootAudio();back();isBoard='modes';show()}
+function selectMode(){bootAudio();isHelp=false;f.chase=null;f.mode='title';f.stage=0;isBoard='modes';show()}
 function start(easy=false,entry=null){Journal.reset();isBoard=false;leagueRun=entry;journey={version:f.version,width,ticks:0,changes:[]};prevMask=-1;bootAudio();for(const key of Object.keys(songTime))songTime[key]=0;isHelp=false;game.start(easy,entry?.season||localSeason());show();primeBoard()}
 function back(){isHelp=isBoard=false;f.chase=null;f.mode='title';f.stage=0;show()}
 function pause(){
+  if($('copy').inert)return;
+  if(isBoard==='rules'){isBoard='modes';show();return}
   if(f.mode==='playing')f.mode='paused';
   else if(f.mode==='paused'){bootAudio();game.resume()}
   else if(isHelp||isBoard)isHelp=isBoard=false;
@@ -6121,7 +6153,7 @@ function leave(){release();if(f.mode==='playing')pause()}
 window.addEventListener('blur',leave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();music();previous=0});
 window.addEventListener('online',()=>{
-  if($('rows'))refreshPodium(isBoard==='legends',f.mode==='won'||isBoard==='signup',0,true);
+    if($('rows'))refreshPodium(isBoard==='legends',f.mode==='won'||isBoard==='modes',0,true);
   else if(f.mode==='playing'||f.mode==='paused')primeBoard()
 });
 window.addEventListener('resize',resize);
@@ -6173,6 +6205,103 @@ function explicitNickname(name){
     if(/хуй$/.test(w)&&!/страхуй$/.test(w))return true;
     return /^(?:бля+|сука|суки|сучка|пид[ао]р(?:ас|ок|ы)?|педик|мудак|мудила|манда|гандон|залупа)$/.test(w)
   })
+}
+
+;
+// A single screen from selection to start. League reads never change screens.
+let chosenMode='easy';
+const paths=[
+  ['easy','Прогулка','Легко'],
+  ['training','Тренировка','Как в лиге'],
+  ['league','Дикая лига','На рекорд']
+];
+
+function modeScene(canvas,index){
+  const c=canvas.getContext('2d'),{seed,disk,pine,grad}=Forest,r=seed(831+index);
+  c.imageSmoothingEnabled=false;
+  const [sky,haze,mountain,wood,grass]=[
+    [[65,172,196],[255,237,157],'#629696','#256565','#b6dd56'],
+    [[225,115,85],[255,215,132],'#a96a5e','#514257','#efaa47'],
+    [[33,39,99],[140,127,210],'#51589c','#262d67','#a9e3fa']
+  ][index];
+  grad(c,120,0,45,sky,haze,2);
+  if(index===2){
+    for(let i=0;i<36;i++)rect(c,'#f5f2d4',r(120),r(26));
+  }else{
+    disk(c,'#fff2b0',index?83:34,14,9);
+    for(let i=0;i<10;i++)rect(c,'#fff6b675',r(120),r(23),r(19)+2)
+  }
+  for(let x=0;x<120;x++){
+    const top=Math.round(23+Math.sin(x*.15+index)*5+3*Math.sin(x*.35)+r(2));
+    rect(c,mountain,x,top,1,44-top);
+    if(top<21)rect(c,index===2?'#9ca8d4':'#ffdba2',x,top,1,(21-top)*r(.8));
+    rect(c,wood,x,31+3*Math.sin(x*.08)+r(3),1,15)
+  }
+  const shade=index===2?['#121839','#24254f','#6076a8']:['#0b2a34','#134247','#337061'];
+  for(const [x,h] of [[5,41],[15,26],[28,14],[92,17],[103,30],[116,39]])pine(c,x,44,h,r,shade);
+  rect(c,'#10252c',0,43,120,5);
+  for(let x=0;x<120;x++){
+    rect(c,wood,x,43,1,1+r(3));rect(c,grass,x,42-r(2),1,2);
+    if(r()<.16)rect(c,grass,x,38+r(2),1,3)
+  }
+  if(index===0)Actors.deer(c,56,42,1,0,'idle');
+  if(index===1){
+    rect(c,'#412e27',80,22,2,20);
+    for(let i=0;i<8;i++)rect(c,'#f94f2f',82,22+i,12-i,1);
+    Actors.hero(c,55,42,1,.22,'run')
+  }
+  if(index===2){
+    c.drawImage($('leaders').querySelector('canvas'),41,3,38,38);
+    for(const [x,y] of [[38,20],[79,10],[82,31]]){
+      rect(c,'#fff4bf',x-2,y,5);rect(c,'#fff4bf',x,y-2,1,5)
+    }
+  }
+}
+
+function showModes(copy,go){
+  copy.innerHTML='<button id="leave" aria-label="Назад"><span></span></button>'+
+    '<div class="paths" role="radiogroup" aria-label="Режим игры">'+paths.map(([id,title,sub])=>
+    '<button type="button" role="radio" id="'+id+'" class="path"><canvas width="120" height="48" aria-hidden="true"></canvas>'+
+    '<strong>'+title+'</strong><span>'+sub+'</span></button>').join('')+'</div>'+
+    '<div id="modeDetails"></div><div class="modeActions"><button id="medals">Достижения</button>'+
+    '<button id="begin" class="option">Играть</button><button id="scoreTab">Рекорды</button></div>';
+  const buttons=Array.from(copy.querySelectorAll('.path')),details=$('modeDetails'),play=$('begin');
+  $('medals').onclick=()=>go('medals');$('scoreTab').onclick=()=>go('top');$('leave').onclick=back;
+  function choose(id){
+    if(chosenMode===id&&details.hasChildNodes())return;
+    chosenMode=id;
+    for(const button of buttons){
+      const on=button.id===id;
+      button.tabIndex=on?0:-1;button.setAttribute('aria-checked',String(on))
+    }
+    play.disabled=false;play.onclick=null;
+    if(id==='league'){
+      details.innerHTML='<div class="leagueIntro"><b id="place" role="status">Проверяем попытки…</b>'+
+        '<span>4 сердца. Один старт — одна попытка.</span>'+
+        '<button id="leagueRules">Правила лиги</button></div>'+podiumMarkup();
+      $('leagueRules').onclick=()=>go('rules');
+      refreshPodium(false,true);
+      armLeague($('place'),play);
+    }else{
+      const easy=id==='easy';
+      details.innerHTML='<div class="modeNote"><b>'+(easy?'6 сердец':'4 сердца')+' · Вне зачёта</b><span>'+
+        (easy?'Прыжки выше, звери медленнее, боссы слабее.<br>Брёвна держатся 1,2 секунды. Попытки без ограничений.':
+          'Сложность та же, что в Дикой лиге.<br>Тренируйся сколько угодно. Попытки в лиге сохранятся.')+'</span></div>';
+      play.onclick=()=>start(easy)
+    }
+  }
+  buttons.forEach((button,i)=>{
+    modeScene(button.querySelector('canvas'),i);
+    button.onclick=()=>choose(button.id);
+    button.onkeydown=e=>{
+      const dir={ArrowLeft:-1,ArrowRight:1,ArrowDown:1,ArrowUp:-1}[e.key];
+      if(!dir)return;
+      e.preventDefault();const next=buttons[(i+buttons.length+dir)%buttons.length];
+      choose(next.id);next.focus({preventScroll:true})
+    }
+  });
+  choose(chosenMode);
+  if(!touch)$(chosenMode).focus({preventScroll:true})
 }
 
 ;
@@ -6305,8 +6434,14 @@ async function refreshPodium(legends=false,compact=false,failures=0,force=false)
  }
  const cached=savedBoard();
  if(cached&&!rows.querySelector('article'))display(cached,true);
+ if(!cached&&isBoard==='modes'&&!rows.querySelector('article')){
+   period.textContent='Топ-3 месяца';
+   rows.setAttribute('aria-busy','true');
+   rows.innerHTML='<i></i><i></i><i></i>'
+ }
  const data=await readBoard(force).catch(()=>null);
  if(!current())return;
+ if(isBoard==='modes')rows.removeAttribute('aria-busy');
  if(data){
    display(data,false);
    if(!legends)schedule(30000,0);
@@ -6419,46 +6554,54 @@ function deviceId(){
   }
   return key
 }
+function armLeague(place,submit){
+ const copy=$('copy');
+ submit.disabled=true;
+ let device;
+ try{device=deviceId()}catch{place.textContent='Разреши хранение данных для лиги.';return}
+ function retry(message){
+   place.textContent=message+' ';
+   const button=document.createElement('button');
+   button.textContent='Проверить попытки';button.onclick=check;
+   place.append(button)
+ }
+ async function check(){
+   submit.disabled=true;place.textContent='Проверяем попытки…';
+   try{
+     const d=await scores({action:'left',device});
+     if(!place.isConnected)return;
+     if(!Number.isInteger(d.left))throw Error('Missing attempts');
+     place.textContent=d.left?'Попытки на сегодня · '+d.left+' из 3':'На сегодня попытки закончились';
+     submit.disabled=!d.left
+   }catch{if(place.isConnected)retry('Нет связи.')}
+ }
+ check();
+ submit.onclick=async()=>{
+   if(submit.disabled||!place.isConnected)return;
+   bootAudio();submit.disabled=true;copy.inert=true;place.textContent='Открываем забег…';
+   try{
+     const entry=await scores({action:'start',device,version:f.version});
+     if(!place.isConnected)return;
+     if(entry.ticket){start(false,entry);return}
+     if(entry.error==='limit')place.textContent='На сегодня попытки закончились';
+     else retry('Не удалось начать.')
+   }catch{if(place.isConnected)retry('Нет связи.')}
+   finally{copy.inert=false}
+ }
+}
 function showBoard(won){
  if(won)return finishView();
  const copy=$('copy'),go=page=>{isBoard=page;show()};
  if(isBoard==='medals'){
   Journal.cabinet(copy);$('leave').onclick=()=>go('top');$('goPlay').onclick=selectMode;return
  }
- if(isBoard==='modes'){
-  copy.innerHTML='<div class="paths"><section><h3>Прогулка по тайге</h3><p>6 сердец, выше прыжки, медленнее звери. Брёвна держатся 1,2 с. Боссы слабее.</p><button class="option" id="easy">Прогулка</button></section>'+
-    '<section><h3>Дикая тайга</h3><p>4 сердца и быстрые звери. Три старта в лиге в день.</p><button class="option minor" id="training">Тренировка</button><button class="option" id="league">Дикая лига</button></section></div>'+
-    '<div class="rules">Прогулка и тренировка без ограничений, вне зачёта.<br>Продолжай с привала сколько хочешь.</div>'+
-    '<div class="links"><button id="leave">Назад</button><button id="medals">Достижения</button><button id="scoreTab">Рекорды</button></div>';
-  $('easy').onclick=()=>start(true);$('training').onclick=()=>start();$('league').onclick=()=>go('signup');$('medals').onclick=()=>go('medals');$('scoreTab').onclick=()=>go('top');$('leave').onclick=back;
-  return
- }
- if(isBoard==='signup'){
-   copy.innerHTML=podiumMarkup()+
-   '<div class="stats">Без урона за уровень <b>+50</b>, за босса <b>+75</b>. Тайники по <b>20</b>, все четыре <b>+100</b> на финише. За скорость <b>до +300</b>. В погоне <b>+1 за 10 м</b>.</div>'+
-   '<div id="place" role="status">Проверяем попытки…</div>'+
-   '<p class="rules">Старт расходует попытку. Введи имя на финише до конца месяца по Иркутску. Имя увидят все.</p>'+
-   '<div class="links"><button id="leave">Назад</button><button id="free">Тренировка</button><button id="begin" disabled>Старт</button></div>';
-   const place=$('place'),submit=$('begin');
-   $('leave').onclick=selectMode;$('free').onclick=()=>start();
-   refreshPodium(false,true);
-   let device;
-   try{device=deviceId()}catch{place.textContent='Для лиги разреши хранение данных в браузере.';return}
-   scores({action:'left',device}).then(d=>{
-    if(!place.isConnected)return;
-    place.textContent='Попыток сегодня '+d.left+' из 3';
-    submit.disabled=!d.left
-   }).catch(()=>{place.textContent='Лига недоступна. Можно сыграть в тренировку.'});
-   submit.onclick=async()=>{
-    if(submit.disabled)return;
-    bootAudio();submit.disabled=true;place.textContent='Открываем забег…';
-    try{
-     const entry=await scores({action:'start',device,version:f.version});
-     if(!place.isConnected)return;
-     if(!entry.ticket){submit.disabled=entry.error==='limit';place.textContent=submit.disabled?'На сегодня попытки закончились.':'Не удалось начать забег.';return}
-     start(false,entry)
-    }catch{submit.disabled=false;place.textContent='Нет связи. Перед стартом проверь остаток попыток.'}
-   };return
+ if(isBoard==='modes')return showModes(copy,go);
+ if(isBoard==='rules'){
+   copy.innerHTML='<div class="leagueInfo"><p><b>3 попытки в день.</b> Одну тратит только старт забега в лиге. С привала можно продолжать сколько угодно раз.</p>'+
+    '<p><b>Бонусы.</b> Без урона за уровень +50, за босса +75. Тайники по 20, все четыре ещё +100. За скорость до +300. В погоне +1 за 10 м.</p>'+
+    '<p><b>Топ-3 месяца.</b> Введи имя на финише до конца месяца по Иркутску. Имя в таблице увидят все.</p></div>'+
+    '<div class="links"><button id="leave">К выбору режима</button></div>';
+   $('leave').onclick=()=>go('modes');return
  }
  const legends=isBoard==='legends';
  copy.innerHTML='<b id="period"></b><div id="rows" role="status">Загружаем…</div><div class="rules">'+
