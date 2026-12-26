@@ -173,6 +173,9 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #cardPreview .option{display:block;text-align:center;width:100%;margin-top:1.1em}
 #cardPreview p{max-width:14em;line-height:1.6}
 #dialog #podium #rows{margin:.44em 0 0;max-height:none;overflow:visible}
+#dialog .board-retry{display:inline-block;color:#a6f3d9;border-bottom:1px dashed currentColor;font:.94em Taiga,monospace;padding:.12em .25em;margin-left:.65em}
+#dialog #rows .board-retry{display:block;margin:.4em auto 0;padding:.3em .85em;background:#244c49}
+#dialog.result #period:has(.board-retry){font-size:.89em}
 #podium{background:#091f23;box-shadow:0 0 0 .11em #345653;padding:.6em .7em}
 #podium #rows article{grid-template-columns:1.55em 1fr 3em;gap:.24em;padding:.35em 0;margin:0;border-top:.1em solid #224441}
 #podium #rows article span{min-width:0;font-size:.94em;overflow-wrap:anywhere}
@@ -4232,7 +4235,7 @@ const TrailArt=(()=>{
  function glow(c,x,y,size,color){
    for(const [k,a] of [[1,'0a'],[.76,'11'],[.55,'19'],[.29,'2a']])d(c,color+a,x,y,R(size*k))
  }
- function icon(c,x,y,k,t=0){
+ function icon(c,x,y,k,t=0,shine=true){
    if(k==='feather'){
      for(let i=0;i<11;i++){
        const w=[1,2,3,4,4,4,3,3,2,1,1][i],a=x+4-i*.76;
@@ -4255,7 +4258,7 @@ const TrailArt=(()=>{
        r(c,water?mint:gold,x-h,y+j,h+1);
        if(j<0)r(c,'#ffffe4',x-h,y+j,h)
      }
-     if(sin(t*4+x)>.62)spark(c,x+4,y-4,2,ivory)
+     if(shine&&sin(t*4+x)>.62)spark(c,x+4,y-4,2,ivory)
    }
  }
  // Orange fairing, white hull, optical cluster, robotic arm, thruster and skid of MIR-1.
@@ -4334,7 +4337,10 @@ const TrailArt=(()=>{
        glow(c,a,y,8,'#ceff51');r(c,'#ffffae',a,y,2,2);
      }
    }
-   const e=g.entry;if(!e||abs(e.x-b-w*.5)>w*.5+150)return;
+   const e=g.entry;
+   // Paint one rock column per approach frame, before the waterfall is on screen.
+   if(!s&&e&&!e.opened&&e.x-b<w+420)prepareCave(false);
+   if(!e||abs(e.x-b-w*.5)>w*.5+150)return;
    const x=e.x-b,y=e.y;
    if(!s){
      // Stone shelves and a second cascade carry the stream down to the bank.
@@ -4446,9 +4452,48 @@ const TrailArt=(()=>{
      if(i<h*.35)r(c,'#c7ffff',x,y+s*(h-i),1)
    }
  }
+ // Immutable world-space strata. Only the camera moves, including across 84px seams.
+ let cave;
+ function prepareCave(finish){
+   if(!cave){
+     const far=Forest.surface(1060,212),near=Forest.surface(1300,22);
+     r(far,'#111737',0,0,far.canvas.width,212);
+     near.translate(0,-190);
+     cave={far,near,column:-1,step:Forest.surface(77,28),floor:Forest.surface(156,58)};
+   }
+   const {far,near}=cave;
+   while(cave.column<=14){
+     const i=cave.column++,u=i*84,v=85+R(30*sin(i));
+     d(far,'#183561',u,v,58,94);r(far,'#183561',u-44,v,90,160);
+     glow(far,u,v+24,82,'#32bccf');
+     for(let j=-1;j<2;j++)crystal(far,u+j*18,220,60+R(23*sin(i*31+j*4)),-1);
+     d(far,'#09162d',u,0,67,30+R(16*sin(i*31)));
+     for(let j=-1;j<2;j++)crystal(far,u+j*12,14,19+R(12*cos(i*27+j)),1);
+     for(let n=i*2;n<i*2+2;n++)for(let j=0;j<4;j++)
+       crystal(near,n*43+j*6,247,26+R(25*sin(n+j*38)),-1);
+     if(!finish)return
+   }
+   if(!cave.ready){
+     for(const tile of [cave.step,cave.floor]){
+       const len=tile.canvas.width;
+       r(tile,'#0c142e',0,0,len,tile===cave.step?11:58);
+       r(tile,'#1a5079',0,1,len,6);r(tile,'#6df5d5',0,0,len,2);
+       for(let j=6;j<len-4;j+=13)crystal(tile,j,5,9+j%12,1)
+     }
+     cave.ready=true
+   }
+   return cave
+ }
+ const jewels={};
  function room(c,w,f){
-   const a=f.room,t=a.age,b=R(clamp(a.x-w*.36,0,max(0,a.end-w))),x=R(a.x)-b,y=R(a.y);
+   const a=f.room,t=a.age,cam=clamp(a.x-R(w*.36),0,max(0,a.end-w)),b=R(cam),x=R(a.x)-b,y=R(a.y);
    const jewel=a.water?'sample':'sun';
+   if(!jewels[jewel]){
+     const tile=Forest.surface(29,29);
+     glow(tile,14,14,14,a.water?'#72f6ff':'#ffb449');
+     icon(tile,14,14,jewel,0,false);
+     jewels[jewel]=tile.canvas
+   }
    if(a.water){
      Lake.draw(c,w,270,b*.67,t);r(c,'#05083388',0,0,w,270);
      for(let i=0;i<4;i++){
@@ -4497,31 +4542,21 @@ const TrailArt=(()=>{
      for(const a1 of a.targets)if(!a1.dead)Actors.squirrel(c,a1.x-b,212,-1,t,false,false);
      if(f.chain>1&&a.pop>0)combo(c,x,y-46,f.chain)
    }else{
-     r(c,'#111737',0,0,w,270);
-     for(let i=-1;i<10;i++){
-       const u=i*84-b*.34%84,v=85+R(30*sin(i+F(b*.34/84)));
-       d(c,'#183561',u,v,58,94);r(c,'#183561',u-44,v,90,160);
-       glow(c,u,v+24,82,'#32bccf');
-       for(let j=-1;j<2;j++)crystal(c,u+j*18,220,60+R(23*sin(i*31+j*4+F(b*.34/84))),-1);
-       d(c,'#09162d',u,0,67,30+R(16*sin(i*31+F(b*.34/84))));
-       for(let j=-1;j<2;j++)crystal(c,u+j*12,14,19+R(12*cos(i*27+j+F(b*.34/84))),1)
-     }
-     for(let i=0;i<19;i++){
-       const u=mod(i*43-b*.56,w+90)-45;
-       for(let j=0;j<4;j++)crystal(c,u+j*6,247,26+R(25*sin(i+j*38)), -1)
-     }
+     const layer=prepareCave(true);
+     c.drawImage(layer.far.canvas,-R(cam*.34),0);
+     c.drawImage(layer.near.canvas,-R(cam*.56),190);
      for(let i=0;i<66;i++){
-       const u=mod(i*135-b*.6,w),v=mod(i*39-t*6,205);
+       const u=mod(i*135-cam*.6,w),v=mod(i*39-t*6,205);
        if(sin(i+t*2)>.4)spark(c,u,v,1,mint)
      }
-     for(const [x0,y0,len] of [...a.perches,[b,212,w]]){
-       const u=x0-b;r(c,'#0c142e',u,y0,len,y0===212?58:11);r(c,'#1a5079',u+2,y0+1,len-4,6);
-       r(c,'#6df5d5',u,y0,len,2);
-       for(let j=6;j<len-4;j+=13)crystal(c,u+j,y0+5,9+j%12,1)
-     }
+     for(const [x0,y0,len] of a.perches)if(x0+len>b&&x0<b+w)c.drawImage(layer.step.canvas,x0-b,y0);
+     for(let u=-(b%156);u<w;u+=156)c.drawImage(layer.floor.canvas,u,212)
    }
    for(const it of a.items)if(!it.taken&&it.x>=b-8&&it.x<=b+w+8){
-     const u=it.x-b,v=it.y+2*sin(t*3+it.x);glow(c,u,v,14,a.water?'#72f6ff':'#ffb449');icon(c,u,v,jewel,t)
+     const u=R(it.x-b),v=R(it.y+2*sin(t*3+it.x));
+     c.drawImage(jewels[jewel],u-14,v-14);
+     // Keep the sparkle phase with the pickup instead of flickering as the camera moves.
+     if(sin(t*4+it.x)>.62)spark(c,u+4,v-4,2,ivory)
    }
    if(a.water)mir(c,x,y,a.face,t);
    else Actors.hero(c,x,y,a.face,t,a.floor?(abs(a.vx)>6?'run':'idle'):a.vy<0?'jump':'fall');
@@ -5528,7 +5563,7 @@ function show(){
   if(!touch&&!isBoard)$(won?'nickname':'primary').focus({preventScroll:true})
 }
 function selectMode(){bootAudio();back();isBoard='modes';show()}
-function start(easy=false,entry=null){Journal.reset();isBoard=false;leagueRun=entry;journey={version:f.version,width,ticks:0,changes:[]};prevMask=-1;bootAudio();for(const key of Object.keys(songTime))songTime[key]=0;isHelp=false;game.start(easy,entry?.season||localSeason());show()}
+function start(easy=false,entry=null){Journal.reset();isBoard=false;leagueRun=entry;journey={version:f.version,width,ticks:0,changes:[]};prevMask=-1;bootAudio();for(const key of Object.keys(songTime))songTime[key]=0;isHelp=false;game.start(easy,entry?.season||localSeason());show();primeBoard()}
 function back(){isHelp=isBoard=false;f.chase=null;f.mode='title';f.stage=0;show()}
 function pause(){
   if(f.mode==='playing')f.mode='paused';
@@ -5623,6 +5658,10 @@ for(const el of document.querySelectorAll('[data-key]')){
 function leave(){release();if(f.mode==='playing')pause()}
 window.addEventListener('blur',leave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();music();previous=0});
+window.addEventListener('online',()=>{
+  if($('rows'))refreshPodium(isBoard==='legends',f.mode==='won'||isBoard==='signup',0,true);
+  else if(f.mode==='playing'||f.mode==='paused')primeBoard()
+});
 window.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('resize',resize);
 if(window.ResizeObserver)new ResizeObserver(resize).observe($('safe'));
@@ -5692,12 +5731,12 @@ function cup(){
 }
 cup();
 async function scores(payload){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12500);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),payload?12500:5000);
   try{
     const r=await fetch(SCORE_URL,{method:payload?'POST':'GET',body:payload?JSON.stringify(payload):undefined,
       signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
     const data=await r.json();
-    if(!data||typeof data!=='object')throw new Error();
+    if(!data||typeof data!=='object'||(!r.ok&&(!payload||!data.error)))throw new Error();
     return data
   }finally{clearTimeout(timer)}
 }
@@ -5749,21 +5788,83 @@ function fillPodium(rows,list,legends=false,compact=false){
    rows.append(row)
  }
 }
-let boardRequest=0,boardTimer;
-async function refreshPodium(legends=false,compact=false){
+// Save public standings only. Tickets, names being typed and pending submissions never enter this cache.
+const podiumKey='taigario-public-podium-v1';
+let boardRequest=0,boardTimer,lastBoard,readingBoard;
+function validBoard(data){
+ const season=s=>/^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+ const row=v=>v&&typeof v.name==='string'&&Number.isFinite(v.points)&&Number.isFinite(v.ticks);
+ return season(data?.season)&&Array.isArray(data.top)&&data.top.length<=3&&data.top.every(row)&&
+   Array.isArray(data.legends)&&data.legends.every(v=>row(v)&&season(v.season))
+}
+function savedBoard(){
+ if(!lastBoard){
+   try{
+     const v=JSON.parse(localStorage.getItem(podiumKey));
+     if(validBoard(v)&&Number.isFinite(v.at))lastBoard=v
+   }catch{}
+ }
+ return lastBoard?.season===localSeason()?lastBoard:null
+}
+function readBoard(force=false){
+ if(readingBoard&&!force)return readingBoard;
+ const pending=scores().then(data=>{
+   if(!validBoard(data))throw Error('Missing standings');
+   if(pending===readingBoard){
+     lastBoard={season:data.season,top:data.top,legends:data.legends,at:Date.now()};
+     try{localStorage.setItem(podiumKey,JSON.stringify(lastBoard))}catch{}
+   }
+   return data
+ }).finally(()=>{if(readingBoard===pending)readingBoard=null});
+ readingBoard=pending;
+ return pending
+}
+function primeBoard(){
+ if(Date.now()-(savedBoard()?.at||0)>60000)readBoard().catch(()=>{})
+}
+async function refreshPodium(legends=false,compact=false,failures=0,force=false){
  clearTimeout(boardTimer);
  const stamp=++boardRequest,rows=$('rows'),period=$('period');
- try{
-   const data=await scores();
-   if(stamp!==boardRequest||!rows.isConnected)return;
-   period.textContent=legends?'Победители лиги':'Топ-3 · '+seasonLabel(data.season);
-   fillPodium(rows,legends?data.legends:data.top,legends,compact)
- }catch{
-   if(stamp===boardRequest&&rows.isConnected)rows.textContent='Нет связи с лигой'
+ const current=()=>stamp===boardRequest&&rows.isConnected;
+ function schedule(delay,errors){
+   boardTimer=setTimeout(()=>{if(current())refreshPodium(legends,compact,errors)},delay)
  }
- if(stamp===boardRequest&&rows.isConnected&&!legends)boardTimer=setTimeout(()=>{
-   if(rows.isConnected)refreshPodium(false,compact)
- },30000)
+ function display(data,cached){
+   fillPodium(rows,legends?data.legends:data.top,legends,compact)
+   if(!cached){
+     period.textContent=legends?'Победители лиги':'Топ-3 · '+seasonLabel(data.season);
+     return
+   }
+   const date=new Date(data.at);
+   const pad=n=>String(n).padStart(2,'0');
+   const when=date.toDateString()===new Date().toDateString()?pad(date.getHours())+':'+pad(date.getMinutes()):pad(date.getDate())+'.'+pad(date.getMonth()+1);
+   period.textContent=(legends?'Легенды':'Топ-3')+' · копия '+when
+ }
+ const cached=savedBoard();
+ if(cached&&!rows.querySelector('article'))display(cached,true);
+ const data=await readBoard(force).catch(()=>null);
+ if(!current())return;
+ if(data){
+   display(data,false);
+   if(!legends)schedule(30000,0);
+   return
+ }
+ const fallback=savedBoard();
+ if(fallback)display(fallback,true);
+ else{
+   period.textContent=legends?'Победители лиги':'Топ-3 месяца';
+   rows.textContent='Не удалось загрузить таблицу'
+ }
+ const retry=document.createElement('button');
+ retry.type='button';retry.className='board-retry';retry.textContent='Обновить';
+ retry.onclick=()=>{
+   if(!current())return;
+   retry.disabled=true;retry.textContent='Загрузка…';
+   refreshPodium(legends,compact)
+ };
+ (fallback?period:rows).append(retry);
+ // Retry reads only. A second start request would use up a league attempt.
+ schedule([850,3500,12000][failures]||30000,failures+1)
 }
 function finishView(){
   const points=reward(),copy=$('copy');
@@ -5836,7 +5937,7 @@ function finishView(){
     form.hidden=true;save.hidden=false;
     place.textContent=data.name+' · результат принят';
     $('podium').hidden=false;$('detail').hidden=true;$('switchScore').textContent='Как начислены очки?';
-    refreshPodium(false,true);
+    refreshPodium(false,true,0,true);
     prepareCard(data,true)
    }catch{
     if(journey!==record||!place.isConnected)return;
