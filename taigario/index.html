@@ -804,6 +804,7 @@ const Draw=(()=>{
   // Five by seven lettering, including Cyrillic and numerals.
   const abc={
     '?':[14,17,1,2,4,0,4],
+    '«':[0,5,10,20,10,5,0],'»':[0,20,10,5,10,20,0],'.':[0,0,0,0,0,6,6],Ъ:[24,8,8,14,9,9,14],
     А:[14,17,17,31,17,17,17],Б:[31,16,16,30,17,17,30],В:[30,17,17,30,17,17,30],Г:[31,16,16,16,16,16,16],
     Д:[14,10,10,10,10,31,17],Е:[31,16,16,30,16,16,31],Ё:[10,31,16,30,16,16,31],Ж:[21,21,21,14,21,21,21],
     З:[14,17,1,6,1,17,14],И:[17,17,19,21,25,17,17],Й:[10,4,17,19,21,25,17],К:[17,18,20,24,20,18,17],
@@ -2992,7 +2993,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=19;
+const RULES_VERSION=20;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -3241,7 +3242,11 @@ const Trails=(()=>{
    if(g.version<14||g.stage===BOSS)return;
    const s=g.stage;
    if(entries[s])g.entry={...entries[s],wait:0,opened:false};
-   if(s===1)return;
+   if(s===1){
+     // On the direct retry after Oleg's attack the site is scenery, not a hatch.
+     if(g.mirLost)g.entry.opened=true;
+     return
+   }
    const loot=(x,y,item)=>g.loot.push({x,y,item});
    function tile(x,y,w,fragile=false,swing=0){
      const a=Object.assign([x,y,w],{bridge:true,base:y,high:true,fragile,swing,anchor:x});
@@ -3476,7 +3481,8 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     if(stage===1){sound('splash');burst(49,120,'bubble',16)}
     if(stage===BOSS)tell('Дождись стрелки над ежом',3)
   }
-  function start(easy=false,season='2026-12'){
+  function start(easy=false,season='2026-12',mirLost=false){
+    g.mirLost=g.version>=20&&mirLost;
     Object.assign(g,{rooms:0,chasePrize:0,roomTicks:0,extras:0,returns:0,deaths:0,buuzaTotal:0,hedgehogHit:false,omulSeen:false,photo:false});
     Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
     g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.buuzy=0;g.chebureki=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
@@ -4105,6 +4111,7 @@ const Draw=(()=>{
   // Five by seven lettering, including Cyrillic and numerals.
   const abc={
     '?':[14,17,1,2,4,0,4],
+    '«':[0,5,10,20,10,5,0],'»':[0,20,10,5,10,20,0],'.':[0,0,0,0,0,6,6],Ъ:[24,8,8,14,9,9,14],
     А:[14,17,17,31,17,17,17],Б:[31,16,16,30,17,17,30],В:[30,17,17,30,17,17,30],Г:[31,16,16,16,16,16,16],
     Д:[14,10,10,10,10,31,17],Е:[31,16,16,30,16,16,31],Ё:[10,31,16,30,16,16,31],Ж:[21,21,21,14,21,21,21],
     З:[14,17,1,6,1,17,14],И:[17,17,19,21,25,17,17],Й:[10,4,17,19,21,25,17],К:[17,18,20,24,20,18,17],
@@ -4930,6 +4937,35 @@ const TrailArt=(()=>{
    for(const j of [-1,1])l(c,'#b6cecc',37,tip+1,41,tip+1+j*2,2);
    c.restore()
  }
+ function mirPlaque(c,x,y,t){
+   // A riveted enamel sign on the lake bed, with Oleg on the crest.
+   const top=y-30;
+   for(const side of [-1,1]){
+     const a=x+side*41;
+     r(c,ink,a-3,top+42,7,18);r(c,'#39616b',a-2,top+44,4,14);
+     r(c,'#769d93',a-2,top+45,1,13);
+     for(let k=0;k<4;k++){
+       const u=a+side*(k*4-7),v=y+30-k%3*3;
+       d(c,ink,u,v,7,5);d(c,'#264e5e',u,v-1,6,4);r(c,'#4e8c89',u-4,v-4,6,1)
+     }
+     for(let j=0;j<3;j++){
+       const v=mod(t*15+j*19+side*9,58),u=a+side*(30+3*sin(v*.2));
+       d(c,'#7edada80',u,y+20-v,1+j%2);r(c,'#d7ffff',u-1,y+19-v,1,1)
+     }
+   }
+   plate(c,x-65,top,130,47,ink,5);
+   plate(c,x-63,top+2,126,43,'#a86437',4);
+   plate(c,x-63,top+2,126,41,'#f1bd61',4);
+   plate(c,x-61,top+4,122,38,'#103444');
+   r(c,'#286068',x-57,top+5,114,1);
+   for(const u of [-58,58])for(const v of [8,38])r(c,gold,x+u-1,top+v-1,2,2);
+   d(c,ink,x,top,14,9);d(c,gold,x,top,12,7);d(c,'#113a48',x,top,11,6);
+   d(c,gold,x-1,top,6,3);r(c,ivory,x-5,top+1,8,1);r(c,ink,x-5,top-1,2,2);
+   for(let j=0;j<4;j++)r(c,gold,x+4+j,top-j,1,1+2*j);
+   text(c,'ЗДЕСЬ БЫЛА СЪЕДЕНА',x,top+10,ivory);
+   text(c,'СТАНЦИЯ «МИР-1»',x,top+20,gold);
+   text(c,'ОМУЛЕМ ОЛЕГОМ.',x,top+30,ivory)
+ }
  function trail(c,w,g,b,t){
    const s=g.stage;
    if(s===1){
@@ -4997,6 +5033,7 @@ const TrailArt=(()=>{
      }
      for(const j of [-1,1])for(let i=0;i<10;i++)r(c,'#e5ffff',x+j*(21+i*2),y-mod(t*32+i*21,11),2,2)
    }else if(s===1){
+     if(g.mirLost)return mirPlaque(c,x,y,t);
      d(c,'#0c233f87',x,y+20,39,4);mir(c,x,y,-1,t);
    }else{
      for(let i=0;i<8;i++){
@@ -6810,14 +6847,15 @@ window.addEventListener('popstate',event=>{
   visitMenu(index)
 });
 function selectMode(){menuCue('open');openMenu('modes')}
-function start(easy=false,entry=null){
+function start(easy=false,entry=null,mirLost=false){
   // An active run must never be replaced by an old menu on browser Back.
   if(menuIndex&&webHistory&&history.state?.taigario===menuSession)history.go(-menuIndex);
   menuIndex=0;menuPages.length=1;
   Journal.reset();isBoard=false;leagueRun=entry;
   journey={version:f.version,width,ticks:0,changes:[]};prevMask=-1;
+  if(mirLost)journey.mirLost=true;
   for(const key of Object.keys(songTime))songTime[key]=0;
-  isHelp=false;game.start(easy,entry?.season||localSeason());
+  isHelp=false;game.start(easy,entry?.season||localSeason(),mirLost);
   menuCue('run');show();primeBoard()
 }
 function pause(){
@@ -7548,14 +7586,14 @@ function armLeague(place,submit){
 async function restartDive(){
  // This ending closes the whole run. No score, checkpoints or ticket can carry over.
  bootAudio();
- if(!leagueRun||leagueRun.left===0)return start(f.easy);
+ if(!leagueRun||leagueRun.left===0)return start(f.easy,null,true);
  const play=$('primary'),exit=$('other'),note=$('restartNote');
  if(play.disabled)return;
  play.disabled=exit.disabled=true;
  note.textContent='Открываем забег…';
  try{
    const entry=await scores({action:'start',device:deviceId(),version:f.version});
-   if(entry.ticket)return start(false,entry);
+   if(entry.ticket)return start(false,entry,true);
    if(entry.error!=='limit')throw Error('League unavailable');
    leagueRun.left=0;
    note.textContent='Попытки закончились. Начнёшь в тренировке.'
