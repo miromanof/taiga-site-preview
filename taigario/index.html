@@ -185,8 +185,8 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #rows article.vacant span,#rows article.vacant b{color:#a7c7bf}
 #dialog.modes{width:min(43em,94%);padding:.94em 1.18em 1.27em;font-size:.95em}
 #dialog.modes #dialogTitle{margin:.14em auto .9em}
-.modes #leave{position:absolute;left:.48em;top:0;width:3.7em;height:3.32em}
-.modes #leave span{background:#ffe5a0;width:1.53em;height:1.28em;clip-path:polygon(0 40%,15% 40%,15% 20%,30% 20%,30% 0,45% 0,45% 25%,32% 25%,32% 38%,100% 38%,100% 62%,32% 62%,32% 75%,45% 75%,45% 100%,30% 100%,30% 80%,15% 80%,15% 60%,0 60%)}
+#leave{position:absolute;left:.48em;top:0;width:max(44px,3.7em);height:max(40px,3.32em);z-index:1}
+#leave span{background:#ffe5a0;width:1.53em;height:1.28em;clip-path:polygon(0 40%,15% 40%,15% 20%,30% 20%,30% 0,45% 0,45% 25%,32% 25%,32% 38%,100% 38%,100% 62%,32% 62%,32% 75%,45% 75%,45% 100%,30% 100%,30% 80%,15% 80%,15% 60%,0 60%)}
 .paths,.modeActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.76em}
 .paths .path{display:flex;flex-direction:column;align-items:stretch;color:#ffefcd;border:.2em solid #426661;background:#0b2226;box-shadow:0 .2em #07191b;transform:none!important;min-width:0}
 .path canvas{width:100%;height:auto;pointer-events:none}
@@ -238,6 +238,19 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #dialog.result.typing #place{margin-top:.9em}
 #dialog.result #keys button{font-size:1.07em}
 #shade{--u:var(--dialog-u);grid-template-columns:minmax(0,1fr);padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+#shade.abyss{background:#020a15}
+#dialog.swallowed{background:transparent;box-shadow:none;padding:.25em;width:min(38em,96%)}
+.swallowed #dialogTitle{margin:0 auto .6em}
+.swallowed #dialogTitle canvas{height:6.4em}
+.swallowed #copy{color:#abd7de;text-align:center}
+.swallowed .story{font-size:1.75em;color:#ffefc9;line-height:1.23}
+.swallowed #copy p{font-size:1.02em;margin:.9em auto 1.15em}
+#restartNote{color:#ffd871;font-size:.87em}
+.swallowed #actions{margin-top:1.4em}
+@media(prefers-reduced-motion:no-preference){
+  .swallowed{animation:surface .42s steps(8) both}
+  @keyframes surface{from{opacity:0;transform:translateY(.55em)}to{opacity:1;transform:none}}
+}
 </style></head>
 <body>
 <div id="safe"></div>
@@ -976,6 +989,7 @@ opening(start);
 </div>
 <div id="shade" hidden>
 <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+<button id="leave" type="button" aria-label="Назад" title="Назад" hidden><span></span></button>
 <h2 id="dialogTitle"><canvas></canvas></h2>
 <div id="copy"></div>
 <div id="actions"><button class="option" id="save" hidden>Сохранить результат</button><a class="option" id="menu" href="https://taiga-wild.ru/new-menu" aria-label="Полакомиться — открыть меню кафе «Тайга»" hidden>Полакомиться</a><button class="option minor" id="tricks" hidden>Секреты</button><button class="option" id="primary"></button><button class="option minor" id="other"></button></div>
@@ -2978,7 +2992,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=17;
+const RULES_VERSION=19;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -3325,11 +3339,19 @@ const Trails=(()=>{
  }
  // The sight tracks the fish horizontally. Depth is controlled by the pilot.
  // All timing, including camera cooldown, is in simulation ticks for the league.
+ // Fixed ticks from the timeout. The animation and its sounds share these cues.
+ const gulp={rush:62,bite:159,close:185,fade:202,end:282};
  function encounter(g,r,k,sound){
    const a=r.hunt;
    a.tick++;a.flash=Math.max(0,a.flash-1);
    if(a.outcome){
-     if(++a.exit===(a.outcome==='photo'?395:200)){
+     a.exit++;
+     if(a.outcome==='gulp'){
+       if(a.exit===gulp.rush)sound('rush');
+       if(a.exit===gulp.bite)sound('gulp');
+       if(a.exit===gulp.close)sound('swallow');
+       if(a.exit===gulp.end){g.mode='swallowed';sound('loss')}
+     }else if(a.exit===(a.outcome==='photo'?395:200)){
        r.hunt=null;r.vy=0;r.vx=0
      }
      return
@@ -3348,10 +3370,13 @@ const Trails=(()=>{
      }
    }
    const t=Math.max(0,a.tick-324)/120;
-   a.eye=Math.round(134+41*Math.sin(t*(g.easy?.88:1.28)-1.13)+8*Math.sin(t*2.4));
+   if(g.version>=19){
+     const wave=Math.max(0,a.tick-212)/120;
+     a.eye=Math.round(134+41*Math.sin(wave*(g.easy?1.64:2.46)-1.13)+8*Math.sin(wave*3.86))
+   }else a.eye=Math.round(134+41*Math.sin(t*(g.easy?.88:1.28)-1.13)+8*Math.sin(t*2.4));
    a.ready=a.tick>=324;
    a.locked=a.ready&&Math.abs(Math.round(r.y)-a.eye)<=a.radius;
-   if(a.tick>=a.limit){a.outcome='miss';sound('wash')}
+   if(a.tick>=a.limit){a.outcome=g.version>=19?'gulp':'miss';sound('wash')}
  }
  function room(g,dt,k,sound,combo,tell,hurt){
    const r=g.room;g.roomTicks++;
@@ -3400,13 +3425,25 @@ const Trails=(()=>{
      tell('Тайник пройден · +'+r.earned,2);sound('treasure')
    }
  }
- return {setup,environment,bankRise,ice,flows,enter,room,near,spikes}
+ return {setup,environment,bankRise,ice,flows,enter,room,near,spikes,gulp}
 })();
 
 ;
 // Gameplay is independent of drawing and input devices. Positions refer to the feet.
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const toward=(v,target,d)=>v+clamp(target-v,-d,d);
+// Both the dotted warning and the launch use the same rays. Aim one quill
+// at the hero's chest, keeping the other lanes of the semicircle open.
+function quillRays(b,p){
+  const dx=p.x-b.x,side=Math.sign(dx)||b.face;
+  const aim=Math.atan2(Math.max(0,b.y-p.y),Math.abs(dx));
+  const count=b.fan?6:0,slot=Math.round(aim*6/Math.PI),rays=[];
+  for(let i=0;i<=count;i++){
+    const aimed=!count||i===slot,angle=aimed?aim:i*Math.PI/6;
+    rays.push({dx:side*Math.cos(angle),dy:-Math.sin(angle),aimed})
+  }
+  return rays
+}
 function adventure(sound=()=>{},route=STAGE_ORDER){
   const {min,max,sin,abs,sign,PI}=Math;
   const g={version:RULES_VERSION,mode:'title',stage:0,time:0,age:0,cam:0,width:480,hearts:4,score:0,meat:0,toast:'',toastTime:0};
@@ -3855,11 +3892,21 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }else hurt(sign(p.x-a.x)||-1)
   }
   function hedgehog(dt,p,prev){
-    const b=g.boss;b.clock-=dt;b.face=sign(p.x-b.x)||-1;
+    const b=g.boss,tracking=g.version>=18;
+    b.clock-=dt;b.face=sign(p.x-b.x)||(tracking?b.face:-1);
     const rage=g.version>=14&&b.life<=3;
     const phase=rage?3:b.life>=8?0:b.life>=5?1:b.life>1?2:3;
-    const fan=()=>{
-      // A low needle and two clear jump lanes, mirrored around the vertical.
+    function fire(){
+      sound('quill');
+      if(tracking){
+        const speed=b.fan?128+phase*8:146;
+        for(const {dx,dy,aimed} of quillRays(b,p)){
+          g.bullets.push({x:b.x+dx*20,y:207+dy*20,vx:dx*speed,vy:dy*speed,aimed})
+        }
+        return
+      }
+      // Preserve the physics of league runs started under older rules.
+      if(!b.fan){g.bullets.push({x:b.x+b.face*20,y:207,vx:b.face*146,vy:0});return}
       for(let j=0;j<=6;j++){
         const angle=j*Math.PI/6, speed=128+phase*8;
         g.bullets.push({x:b.x+Math.cos(angle)*20,y:207-sin(angle)*20,
@@ -3872,36 +3919,57 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
       tell(phase===3?'Двойной залп · отойди':b.fan?'Веер · отойди и прыгай':'Перепрыгни иглы',b.clock)
     }
     function open(){b.pose='dizzy';b.clock=phase===3?2.45:2.65;tell('Прыгай на спину',1.32)}
-    function roll(target,attack){
+    function roll(attack){
+      // Reacquire at takeoff, including the second dash. A successful jump
+      // must let the ball pass underneath without turning back in mid-air.
+      const target=tracking?(b.face<0?26:g.end-26):b.home;
       sound('roll');b.pose='roll';b.from=b.x;b.target=target;b.chargeRoll=attack;
+      if(tracking){
+        b.rollSpeed=attack?260:rage?232:205;
+        b.duration=abs(target-b.x)/b.rollSpeed;b.clock=b.duration;
+        return
+      }
       b.duration=max(.55,abs(b.x-target)/(attack?207:rage?190:165));b.clock=b.duration
     }
     if(b.pose==='idle'){
-      b.x=toward(b.x,b.home+sin(g.age*1.54)*23,dt*62);
+      if(tracking){
+        // Leave space for the next stomp and for a dash back into either corner.
+        b.x=toward(b.x,clamp(p.x-b.face*112,62,g.end-62),dt*62);
+        b.face=sign(p.x-b.x)||b.face
+      }else b.x=toward(b.x,b.home+sin(g.age*1.54)*23,dt*62);
       if(b.clock<=0)charge()
     }else if(b.pose==='hurt'&&b.clock<=0){
       // Let the player land after the bounce before starting a dangerous roll.
-      b.home=b.x>=g.end*.5?g.end*.32:g.end*.68;
+      if(!tracking)b.home=b.x>=g.end*.5?g.end*.32:g.end*.68;
       b.pose='prepare';b.clock=.74;tell('Перепрыгни ежа',1.22)
     }else if(b.pose==='prepare'&&b.clock<=0){
-      roll(b.home,false)
+      roll(false)
     }else if(b.pose==='roll'){
-      const u=clamp(1-b.clock/b.duration,0,1);
-      b.x=b.from+(b.target-b.from)*(.5-.5*Math.cos(u*PI));
+      if(tracking){
+        b.x=toward(b.x,b.target,dt*b.rollSpeed);
+        b.face=sign(p.x-b.x)||b.face;
+        // Chase a fleeing hero right to the wall. After a dodge, brake
+        // a short distance past them instead of crossing an empty arena.
+        if((b.x-p.x)*sign(b.target-b.from)>=112||b.x===b.target)b.clock=0;
+      }else{
+        const u=clamp(1-b.clock/b.duration,0,1);
+        b.x=b.from+(b.target-b.from)*(.5-.5*Math.cos(u*PI))
+      }
       if(b.clock<=0){
+        if(tracking)b.home=b.x;
         if(!b.chargeRoll&&phase>=2&&b.life%2===0){
           b.pose='windup';b.clock=.86;tell('Перепрыгни ежа',1)
         }else {b.pose='idle';b.clock=.59}
       }
     }else if(b.pose==='windup'&&b.clock<=0){
-      b.home=b.x<g.end*.5?g.end*.71:g.end*.29;roll(b.home,true)
+      if(!tracking)b.home=b.x<g.end*.5?g.end*.71:g.end*.29;
+      roll(true)
     }else if(b.pose==='charge'&&b.clock<=0){
-      sound('quill');if(b.fan)fan();
-      else g.bullets.push({x:b.x+b.face*20,y:207,vx:b.face*146,vy:0});
+      fire();
       if(phase===3){b.pose='repeat';b.clock=1.15;tell('Ещё залп',.83)}
       else {b.pose='recover';b.clock=1.28}
     }else if(b.pose==='repeat'&&b.clock<=0){
-      sound('quill');fan();b.pose='recover';b.clock=1.3
+      fire();b.pose='recover';b.clock=1.3
     }else if(b.pose==='recover'&&b.clock<=0)open();
     else if(b.pose==='dizzy'&&b.clock<=0){b.pose='idle';b.clock=.5}
     for(const s of g.bullets){
@@ -4574,9 +4642,14 @@ const Draw=(()=>{
         else Actors.hedgehog(g,bx,220,b.face,t,warning?'charge':b.pose,1,rage);
         if(warning){
           disk(g,'#ac2734',bx,164,7);text(g,'!',bx,161,light);
-          if(b.fan&&(b.pose==='charge'||b.pose==='repeat'))for(let j=0;j<=6;j++){
-            const a=j*Math.PI/6;
-            for(let d=62;d<103;d+=8)rect(g,'#ffe8a6c0',bx+cos(a)*d,207-sin(a)*d,2,2)
+          if(b.pose==='prepare'||b.pose==='windup'){
+            for(let n=0;n<2;n++){
+              const x=bx+b.face*(34+n*7);
+              for(let i=-4;i<=4;i++)rect(g,amber,x-b.face*abs(i),198+i,3,2)
+            }
+          }else for(const ray of quillRays(b,p)){
+            for(let d=ray.aimed?34:62;d<103;d+=8)
+              rect(g,ray.aimed?'#ffbd42':'#ffe8a6c0',bx+ray.dx*d,207+ray.dy*d,2,2)
           }
         }
         if(b.pose==='dizzy'){
@@ -5505,12 +5578,12 @@ const PhotoDive=(()=>{
   const navy='#081930',gold='#ffd25d',cream='#fff0c7',mint='#78ffcd';
   const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
   let sprite;
-  function fish(c,x,y,scale,t,mouth,closed=false,shadow=false){
+  function fish(c,x,y,scale,t,mouth,closed=false,shadow=false,gulp=0){
     if(!sprite){
       sprite=document.createElement('canvas');sprite.width=132;sprite.height=72
     }
     const p=sprite.getContext('2d');p.clearRect(0,0,132,72);
-    Runner.omul(p,121,36,t*6,mouth,closed?{squint:true}:null);
+    Runner.omul(p,121,36,t*6,mouth,{squint:closed,gulp});
     if(shadow){
       p.globalCompositeOperation='source-in';p.fillStyle='#041633';p.fillRect(0,0,132,72);
       p.globalCompositeOperation='source-over'
@@ -5617,17 +5690,59 @@ const PhotoDive=(()=>{
     text(c,'ФОТООХОТНИК  +50',0,214,gold);
     spark(c,-75,217,3,'#e68723');spark(c,75,217,3,'#e68723');c.restore()
   }
+  function swallow(c,w,f,pilot,target,zoom){
+    const r=f.room,a=r.hunt,n=a.exit,t=a.tick/120,beats=Trails.gulp;
+    const phase=(start,end)=>smooth((n-start)/(end-start));
+    const aim=phase(0,beats.rush),rush=phase(beats.rush,beats.bite+9);
+    const close=phase(beats.bite,beats.close),dark=phase(beats.fade,beats.end);
+    const z=zoom*(1+.09*aim),open=.72+.2*sin(t*4);
+    const jaw=open+(1.54-open)*aim-2.29*close;
+    // Reframe slightly near the surface and the lake bed. Align the open
+    // lips with the sub first, then carry the head straight across its hull.
+    const y=R(r.y+(clamp(r.y,111,179)-r.y)*aim);
+    const eyeY=R(a.eye+(y-18*z-a.eye)*aim);
+    const eyeX=R(target+(pilot-11-target)*rush-34*phase(beats.bite,beats.end));
+    const nose=eyeX-19*z,subX=pilot+9*phase(96,148),dip=phase(98,beats.bite);
+    rect(c,'#00112f8c',0,0,w,270);
+    if(n<beats.close){
+      // The hull passes behind the two lips and disappears inside the solid head.
+      c.save();c.translate(subX,y);c.rotate(-dip*.18);
+      TrailArt.mir(c,0,0,1,t,1-dip*.24);c.restore()
+    }
+    fish(c,eyeX,eyeY,z,t,jaw,n>=beats.bite&&n<beats.fade+18,false,
+      phase(beats.bite,beats.fade)*(1-dark));
+    if(!f.still){
+      for(let j=0;j<20;j++){
+        const u=(n/80+j*.37)%1;
+        const x=nose-7-u*(24+(j*13)%56);
+        disk(c,'#a8f6ff99',x+sin(j+u*5)*5,eyeY+z*18-96*u,1+j%2)
+      }
+      if(n>=beats.bite)for(let j=0;j<17;j++){
+        const u=(n-beats.bite)/90;
+        disk(c,'#adfffdb0',pilot-48+cos(j*4)*(8+45*u),y+18*sin(j*4)-u*(57+7*j),1+j%3)
+      }
+    }
+    c.save();c.globalAlpha=dark;rect(c,'#020a15',0,0,w,270);c.restore()
+  }
+  function ending(c){
+    Runner.omul(c,128,35,0,0,{squint:true});
+    for(const [x,y,r] of [[144,36,2],[151,25,3],[145,12,4]]){
+      disk(c,'#75bec9',x,y,r);disk(c,navy,x,y,r-1);rect(c,'#d7ffff',x-1,y-r,2,1)
+    }
+  }
   function draw(c,w,f,b){
     const r=f.room,a=r.hunt,t=a.tick/120,exit=a.exit/120,win=a.outcome==='photo';
     const l=f.insets?.left||0,right=f.insets?.right||0,safe=w-l-right,mid=R(l+safe/2);
     const start=smooth(t/1.2),end=smooth((a.exit-(win?354:140))/41);
-    const pilot=R((r.x-b)*(1-start+start*end)+(l+max(104,safe*.255))*start*(1-end));
+    const anchor=l+max(104,safe*.255);
+    const pilot=R((r.x-b)*(1-start+start*end)+anchor*start*(1-end));
     const fit=clamp(safe/480,.68,1.3);
     const progress=clamp((a.tick-324)/(a.limit-324),0,1);
     const u=smooth((t-1.42)/1.28),back=smooth(exit/.98);
     const target=l+safe*(.78-progress*.18);
     const eyeX=R(w+110+(target-w-110)*u*(1-back)),eyeY=a.eye;
     const zoom=min(3.42,(2.25+.94*progress)*fit);
+    if(a.outcome==='gulp')return swallow(c,w,f,R(anchor),target,zoom);
     c.save();
     c.globalAlpha=start*(1-end);
     rect(c,'#00112f8c',0,0,w,270);c.restore();
@@ -5659,13 +5774,14 @@ const PhotoDive=(()=>{
         for(let j=0;j<5;j++)rect(c,gold,eyeX-4+j,y+sign*(h+6+j),9-2*j,2)
       }
       const label=a.cool?'ПЕРЕЗАРЯДКА  '+Math.ceil(a.cool/120)+' С':a.locked?'В ФОКУСЕ!  СНИМАЙ':'ПОЙМАЙ ГЛАЗ В РАМКУ';
-      const span=144,top=safe<397?36:8;
-      plate(c,mid-span/2,top,span,25,navy);text(c,label,mid,top+5,color);
+      const span=162,top=safe<397?36:8,seconds=Math.ceil((a.limit-a.tick)/120);
+      plate(c,mid-span/2,top,span,25,navy);text(c,label,mid-15,top+5,color);
+      text(c,seconds+' С',mid+60,top+5,seconds<=3?'#ff8b61':gold);
       rect(c,'#245165',mid-64,top+17,128,3);
       rect(c,progress>.75?'#ff814b':gold,mid-64,top+17,R(128*(1-progress)),3);
     }else if(!a.outcome){
-      plate(c,mid-73,12,146,19,navy);
-      text(c,t<1.6?'ЧТО ЭТО ЗА ТЕНЬ?':'ПРИГОТОВЬ КАМЕРУ',mid,18,gold)
+      plate(c,mid-88,12,176,19,navy);
+      text(c,t<1.35?'ЧТО ЭТО ЗА ТЕНЬ?':'СНИМИ ОМУЛЯ ИЛИ ПРОИГРАЕШЬ',mid,18,gold)
     }
     if(!win&&a.outcome&&a.exit<156){
       plate(c,mid-69,50,138,20);text(c,'ОМУЛЬ УСКОЛЬЗНУЛ!',mid,57,cream)
@@ -5676,7 +5792,7 @@ const PhotoDive=(()=>{
     }
     if(win)print(c,w,a,f.still)
   }
-  return {draw}
+  return {draw,ending}
 })();
 
 ;
@@ -6164,8 +6280,9 @@ function recordStep(input){
     prevMask=mask;journey.ticks++;
     if(f.stage!==BOSS)journey.width=f.width
   }
-  const diving=!!f.room?.hunt;
+  const diving=!!f.room?.hunt,swallowing=f.room?.hunt?.outcome==='gulp';
   game.step(1/120,input);
+  if(!swallowing&&f.room?.hunt?.outcome==='gulp'){release();show()}
   if(diving!==!!f.room?.hunt)music();
   if(typeof Journal!=='undefined')Journal.tick(f);
   if(f.stage===1&&!f.room&&f.mode==='playing'&&Math.floor(f.age/7.6)!==Math.floor((f.age-1/120)/7.6))playSound('bubbles')
@@ -6184,6 +6301,7 @@ const songTime={morning:0,east:0,baikal:0,night:0,snow:0,battle:0,chase:0,fanfar
 const voices=new Set(),recentFX=new Map();
 let suspendedFX=[];
 const effects={
+  rush:['passby',.68,.78],gulp:['plop',.95,.58],swallow:['thud',.57,.82],
   scatter:['swish',.59,.77],shadow:['passby',.68,.56],rise:['breach',.51,.64],shutter:['shutter',.8],
   pickup:['pickup',.47],jump:['jump',.96],hop:['jump',.28,1.68],steak:['steak',.97],loss:['loss',.74],unlock:['unlock',.85],
   fracture:['fracture',.67],breach:['breach',.49],startle:['jump',.96,1.34],
@@ -6551,21 +6669,36 @@ function controls(){
 }
 function show(){
   const mode=f.mode,title=mode==='title',won=mode==='won',pause=mode==='paused',lost=mode==='lost';
-  const modal=isBoard||isHelp||won||pause||lost;
+  const swallowed=mode==='swallowed',gulp=f.room?.hunt?.outcome==='gulp'&&!title;
+  const modal=isBoard||isHelp||won||pause||lost||swallowed;
   if(!title||modal)endParty();
-  $('dialog').className=isBoard?'standings '+isBoard:won?'result':isHelp?'instructions':'';
+  $('dialog').className=isBoard?'standings '+isBoard:won?'result':isHelp?'instructions':swallowed?'swallowed':'';
   activeMode=mode+f.stage+!!f.chase;music();if(mode!=='playing')release();
   $('cover').hidden=!title||modal;$('tips').hidden=!title||modal||touch;
   $('tools').hidden=modal||mode==='walkout'||mode==='falling';$('pause').hidden=title;
   $('full').hidden=!title||!document.fullscreenEnabled;
-  const playingTouch=touch&&mode==='playing'&&!f.chase?.reveal&&!f.chase?.hit;
+  const playingTouch=touch&&mode==='playing'&&!gulp&&!f.chase?.reveal&&!f.chase?.hit;
   $('pad').hidden=!playingTouch||f.stage===1;
   $('swimStick').hidden=!playingTouch||f.stage!==1;
   cameraButton();
   $('actions').hidden=!!isBoard;$('save').hidden=!won;
+  $('leave').hidden=!(isHelp||isBoard);
   $('pad').classList.toggle('running',!!f.chase);
-  $('shade').hidden=!modal;$('shade').className=won||isBoard?'win':'';
+  $('shade').hidden=!modal;$('shade').className=won||isBoard?'win':swallowed?'abyss':'';
   $('cover').inert=modal;
+  if(swallowed){
+    $('dialogTitle').setAttribute('aria-label','Омуль Олег проглотил «Мир-1»');
+    PhotoDive.ending(panel($('dialogTitle'),165,70));
+    $('copy').innerHTML='<div class="story">Ты оказался в желудке<br><b>омуля Олега.</b></div>'+
+      '<p>Но это уже совсем другая история…</p>'+
+      (leagueRun?'<div id="restartNote" role="status">'+(leagueRun.left===0?
+        'Попытки закончились. Начнёшь в тренировке.':'Дикая лига · старт потратит ещё одну попытку')+'</div>':'');
+    $('menu').hidden=$('tricks').hidden=true;
+    $('primary').className='option';$('primary').textContent='Начать сначала';
+    $('other').hidden=!leagueRun;$('other').textContent='На заставку';
+    if(!touch)$('primary').focus({preventScroll:true});
+    return
+  }
   if(!modal){
     $('copy').replaceChildren();
     $('announcer').textContent=title?'Главное меню':mode==='walkout'?'Победа! Тайгарио у кафе':mode==='falling'?'Сердца закончились':f.chase?.reveal?'Ёж побеждён!':f.chase?.hit?'Омуль догнал Тайгарио!':f.chase?'Беги от омуля и перепрыгивай препятствия':f.stage===BOSS?'Финал. Колючий ёж':'Уровень '+f.level+'. '+stages[f.stage];
@@ -6583,7 +6716,7 @@ function show(){
   $('copy').innerHTML=isHelp===2?
     '<div id="guide"><p class="manual">Секретные места · 18 секунд · Основной таймер на паузе</p>'+
     '<div class="finds"><p><b>Водопад.</b> Остановись на уступе за водой. Под уступами шипы!</p>'+
-    '<p><b>Байкал.</b> '+(touch?'У люка «Мира-1» держи джойстик вниз. Поймай глаз в рамку и нажми на камеру.':'Зажми ↓ у «Мира-1». Поймай глаз в рамку и нажми пробел.')+'</p>'+
+    '<p><b>Байкал.</b> У «Мира-1» держи ↓. Поймай глаз в рамку и '+(touch?'жми на камеру.':'жми пробел.')+' Время вышло — забег окончен.</p>'+
     '<p><b>Ночной лес.</b> Иди за светлячками. Постой у двери избушки. Прыгай по белкам без остановки!</p></div>'+
     '<div class="tactics"><p><b>Золотой гриб</b> превращает тебя в великана на 7 с. Перо совы даёт второй прыжок на 12 с.</p>'+
     '<p><b>Отбей шишку</b> или снежок ногами в прыжке. За попадание в белку получишь 15 очков.</p>'+
@@ -6600,7 +6733,8 @@ function show(){
     '<p><b>Ёж.</b> Перепрыгивай иглы и ежа. Бей сверху по стрелке.</p>'+
     '<p><b>Омуль.</b> С 2× чередуй касания и удержания. Под ветками беги.</p></div></div>':
     won||isBoard?'':
-    pause&&f.room?.hunt?'<p>«Мир-1» · Время тайника остановлено</p><p>Плыви вверх или вниз. Когда глаз в рамке, '+(touch?'нажми на камеру.':'нажми пробел.')+'</p>':
+    pause&&gulp?'<p>Омуль догнал «Мир-1».</p>':
+    pause&&f.room?.hunt?'<p>«Мир-1» · Время тайника остановлено</p><p>Плыви вверх или вниз. Когда глаз в рамке, '+(touch?'нажми на камеру.':'нажми пробел.')+' Если время выйдет, забег закончится.</p>':
     pause&&f.room?'<p>'+f.room.title+' · '+Math.ceil(f.room.remaining)+' с</p><p>'+(f.room.water?'Плыви за голубыми кристаллами.':f.room.hut?'Прыгни на первую белку и держи вправо.':'Беги по полу или прыгай по уступам. Снизу на них шипы!')+'</p>':
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
@@ -6610,8 +6744,8 @@ function show(){
     '<p>'+(f.stage===BOSS?'Начни бой с полными сердцами.':f.stage===1?'Продолжи с последнего буя.':'Продолжи с последнего привала.')+' '+hints[f.stage]+'</p>';
   $('primary').textContent=isHelp||isBoard?'Играть':won?'Сыграть ещё':pause?'Продолжить':'Попробовать ещё';
   $('primary').className='option'+(won?' minor':'');
-  $('menu').hidden=!won;$('other').hidden=won;
-  $('other').textContent=isHelp||isBoard?'Назад':'На заставку';
+  $('menu').hidden=!won;$('other').hidden=!(pause||lost);
+  $('other').textContent='На заставку';
   if(isHelp===true)for(const [id,land,water] of [['Point','berry','golomyanka'],['Air',null,'tank'],['Cap','cap','shell'],['Nut','nut','life'],['Gold','gold','chest']]){
     const el=$('help'+id);el.width=land?34:16;el.height=id==='Point'?32:16;
     const c=el.getContext('2d');if(land)Draw.item(c,8,8,land);Draw.item(c,land?26:8,8,water);
@@ -6623,21 +6757,74 @@ function show(){
   if(won||isBoard)showBoard(won);
   if(!touch&&!isBoard)$(won?'nickname':'primary').focus({preventScroll:true})
 }
-function selectMode(){menuCue('open');isHelp=false;f.chase=null;f.mode='title';f.stage=0;isBoard='modes';show()}
+// Each visit has its own selected mode. Opening the mode picker again from
+// a deeper page must not overwrite the selection on the previous visit.
+const menuPages=[{page:'home'}],menuSession=Date.now();
+let menuIndex=0,webHistory=/^https?:$/.test(location.protocol);
+function rememberMenu(){
+  const entry=menuPages[menuIndex];
+  if(entry.page==='modes')entry.mode=chosenMode;
+  entry.focus=document.activeElement?.id;
+  entry.scroll=($('guide')||$('rows'))?.scrollTop||0
+}
+function visitMenu(index){
+  menuIndex=index;
+  const {page,mode,focus,scroll}=menuPages[index];
+  isHelp=page==='secrets'?2:page==='help';
+  isBoard=!isHelp&&page!=='home'&&page;
+  if(mode)chosenMode=mode;
+  f.mode='title';f.stage=0;f.chase=null;
+  show();
+  const list=$('guide')||$('rows');
+  if(list&&scroll)list.scrollTop=scroll;
+  if(!touch){
+    const target=focus&&$(focus);
+    if(target&&target.offsetWidth)target.focus({preventScroll:true});
+    else if(isBoard&&page!=='modes')$('leave').focus({preventScroll:true})
+  }
+}
+function openMenu(page){
+  if($('copy').inert)return;
+  if(f.mode==='title')rememberMenu();
+  menuPages.length=menuIndex+1;
+  menuPages.push({page});
+  if(webHistory){
+    try{history.pushState({taigario:menuSession,index:menuIndex+1},'')}
+    catch{webHistory=false}
+  }
+  visitMenu(menuIndex+1)
+}
+function back(){
+  if(!menuIndex||$('copy').inert)return;
+  if(webHistory&&history.state?.taigario===menuSession){
+    try{history.back();return}catch{webHistory=false}
+  }
+  visitMenu(menuIndex-1)
+}
+window.addEventListener('popstate',event=>{
+  if(!webHistory||f.mode!=='title'||menuPages.length<2)return;
+  const index=event.state?.taigario===menuSession?event.state.index:0;
+  if(!menuPages[index]||index===menuIndex)return;
+  if($('copy').inert){history.go(menuIndex-index);return}
+  if(menuPages[menuIndex].page==='modes')menuPages[menuIndex].mode=chosenMode;
+  visitMenu(index)
+});
+function selectMode(){menuCue('open');openMenu('modes')}
 function start(easy=false,entry=null){
+  // An active run must never be replaced by an old menu on browser Back.
+  if(menuIndex&&webHistory&&history.state?.taigario===menuSession)history.go(-menuIndex);
+  menuIndex=0;menuPages.length=1;
   Journal.reset();isBoard=false;leagueRun=entry;
   journey={version:f.version,width,ticks:0,changes:[]};prevMask=-1;
   for(const key of Object.keys(songTime))songTime[key]=0;
   isHelp=false;game.start(easy,entry?.season||localSeason());
   menuCue('run');show();primeBoard()
 }
-function back(){isHelp=isBoard=false;f.chase=null;f.mode='title';f.stage=0;show()}
 function pause(){
   if($('copy').inert)return;
-  if(isBoard==='rules'){isBoard='modes';show();return}
+  if(isHelp||isBoard){back();return}
   if(f.mode==='playing')f.mode='paused';
   else if(f.mode==='paused'){bootAudio();game.resume()}
-  else if(isHelp||isBoard)isHelp=isBoard=false;
   else return;
   show()
 }
@@ -6663,8 +6850,8 @@ document.addEventListener('click',e=>{
   else if(b.id==='leave'||b.id==='other')menuCue('back');
   else menuCue('tap')
 },true);
-$('leaders').onclick=()=>{isBoard='top';show()};$('play').onclick=selectMode;$('help').onclick=()=>{isHelp=true;show()};
-$('tricks').onclick=()=>{isHelp=isHelp===2?true:2;show()};
+$('leaders').onclick=()=>openMenu('top');$('play').onclick=selectMode;$('help').onclick=()=>openMenu('help');
+$('tricks').onclick=()=>openMenu(isHelp===2?'help':'secrets');
 function endParty(){
   deerTaps=0;
   if(partyPlayer){partyPlayer.pause();partyPlayer=null}
@@ -6702,7 +6889,7 @@ function partyFrame(dt){
   party=Disco.sample(t,motion.matches);
   $('brand').style.opacity=1-party.mix
 }
-$('pause').onclick=pause;$('other').onclick=back;
+$('pause').onclick=pause;$('leave').onclick=back;$('other').onclick=()=>visitMenu(0);
 // Phones may suppress a secondary finger's click while a thumb holds the pad.
 // Commit on touchend inside the same button and suppress the compatibility click.
 $('tools').addEventListener('touchend',e=>{
@@ -6718,6 +6905,7 @@ $('tools').addEventListener('touchend',e=>{
   }
 },{passive:false});
 $('primary').onclick=()=>{
+  if(f.mode==='swallowed')return restartDive();
   if(f.mode==='paused'||f.mode==='lost'){
     bootAudio();
     // Keep the arena used by the first attempt even after rotating the phone.
@@ -6926,6 +7114,7 @@ document.addEventListener('contextmenu',e=>{if(!e.target.closest('#cardPreview')
 function paint(){
   if(f.room?.water)cameraButton();
   if(f.mode==='title')Draw.title(ctx,view.width,270,motion.matches?0:clock,party);
+  else if(f.mode==='swallowed')rect(ctx,'#020a15',0,0,view.width,270);
   else if(f.chase?.reveal)OmulReveal.draw(ctx,view.width,f);
   else {
     Draw.world(ctx,view.width,f,f.mode==='won'?clock:f.time);
@@ -7022,15 +7211,14 @@ function modeScene(canvas,index){
   }
 }
 
-function showModes(copy,go){
-  copy.innerHTML='<button id="leave" aria-label="Назад"><span></span></button>'+
-    '<div class="paths" role="radiogroup" aria-label="Режим игры">'+paths.map(([id,title,sub])=>
+function showModes(copy){
+  copy.innerHTML='<div class="paths" role="radiogroup" aria-label="Режим игры">'+paths.map(([id,title,sub])=>
     '<button type="button" role="radio" id="'+id+'" class="path"><canvas width="120" height="48" aria-hidden="true"></canvas>'+
     '<strong>'+title+'</strong><span>'+sub+'</span></button>').join('')+'</div>'+
     '<div id="modeDetails"></div><div class="modeActions"><button id="medals">Достижения</button>'+
     '<button id="begin" class="option">Играть</button><button id="scoreTab">Рекорды</button></div>';
   const buttons=Array.from(copy.querySelectorAll('.path')),details=$('modeDetails'),play=$('begin');
-  $('medals').onclick=()=>go('medals');$('scoreTab').onclick=()=>go('top');$('leave').onclick=back;
+  $('medals').onclick=()=>openMenu('medals');$('scoreTab').onclick=()=>openMenu('top');
   function choose(id){
     if(chosenMode===id&&details.hasChildNodes()){menuCue('tap');return}
     if(chosenMode!==id)menuCue('mode',{easy:1,training:1.125,league:1.5}[id]);
@@ -7044,7 +7232,7 @@ function showModes(copy,go){
       details.innerHTML='<div class="leagueIntro"><b id="place" role="status">Проверяем попытки…</b>'+
         '<span>4 сердца. Один старт — одна попытка.</span>'+
         '<button id="leagueRules">Правила лиги</button></div>'+podiumMarkup();
-      $('leagueRules').onclick=()=>go('rules');
+      $('leagueRules').onclick=()=>openMenu('rules');
       refreshPodium(false,true);
       armLeague($('place'),play);
     }else{
@@ -7187,7 +7375,9 @@ async function refreshPodium(legends=false,compact=false,failures=0,force=false)
    boardTimer=setTimeout(()=>{if(current())refreshPodium(legends,compact,errors)},delay)
  }
  function display(data,cached){
-   fillPodium(rows,legends?data.legends:data.top,legends,compact)
+   const offset=rows.scrollTop|| (legends&&menuPages[menuIndex].scroll)||0;
+   fillPodium(rows,legends?data.legends:data.top,legends,compact);
+   if(offset)rows.scrollTop=offset;
    if(!cached){
      period.textContent=legends?'Победители лиги':'Топ-3 · '+seasonLabel(data.season);
      return
@@ -7355,25 +7545,41 @@ function armLeague(place,submit){
    finally{copy.inert=false}
  }
 }
+async function restartDive(){
+ // This ending closes the whole run. No score, checkpoints or ticket can carry over.
+ bootAudio();
+ if(!leagueRun||leagueRun.left===0)return start(f.easy);
+ const play=$('primary'),exit=$('other'),note=$('restartNote');
+ if(play.disabled)return;
+ play.disabled=exit.disabled=true;
+ note.textContent='Открываем забег…';
+ try{
+   const entry=await scores({action:'start',device:deviceId(),version:f.version});
+   if(entry.ticket)return start(false,entry);
+   if(entry.error!=='limit')throw Error('League unavailable');
+   leagueRun.left=0;
+   note.textContent='Попытки закончились. Начнёшь в тренировке.'
+ }catch{note.textContent='Нет связи с лигой. Попробуй ещё раз.'}
+ finally{play.disabled=exit.disabled=false}
+}
 function showBoard(won){
  if(won)return finishView();
- const copy=$('copy'),go=page=>{isBoard=page;show()};
+ const copy=$('copy');
  if(isBoard==='medals'){
-  Journal.cabinet(copy);$('leave').onclick=()=>go('top');$('goPlay').onclick=selectMode;return
+  Journal.cabinet(copy);$('goPlay').onclick=selectMode;return
  }
- if(isBoard==='modes')return showModes(copy,go);
+ if(isBoard==='modes')return showModes(copy);
  if(isBoard==='rules'){
    copy.innerHTML='<div class="leagueInfo"><p><b>3 попытки в день.</b> Одну тратит только старт забега в лиге. С привала можно продолжать сколько угодно раз.</p>'+
     '<p><b>Бонусы.</b> Без урона за уровень +50, за босса +75. Тайники по 20, все четыре ещё +100. За скорость до +300. В погоне +1 за 10 м.</p>'+
-    '<p><b>Топ-3 месяца.</b> Введи имя на финише до конца месяца по Иркутску. Имя в таблице увидят все.</p></div>'+
-    '<div class="links"><button id="leave">К выбору режима</button></div>';
-   $('leave').onclick=()=>go('modes');return
+    '<p><b>Топ-3 месяца.</b> Введи имя на финише до конца месяца по Иркутску. Имя в таблице увидят все.</p></div>';
+   return
  }
  const legends=isBoard==='legends';
  copy.innerHTML='<b id="period"></b><div id="rows" role="status">Загружаем…</div><div class="rules">'+
   (legends?'Победители завершённых месяцев. В кафе покажи сохранённую картинку. Один подарок за месяц, получить его можно один раз.':'Лучший результат каждого браузера. При равном счёте сравниваем время до победы над ежом, затем порядок финиша. Месяц по Иркутску.')+
-  '</div><div class="links"><button id="leave">Назад</button><button id="medals">Достижения</button><button id="tab">'+(legends?'Топ-3':'Легенды Тайги')+'</button><button id="goPlay">Играть</button></div>';
- $('leave').onclick=back;$('medals').onclick=()=>go('medals');$('tab').onclick=()=>go(legends?'top':'legends');$('goPlay').onclick=selectMode;
+  '</div><div class="links"><button id="medals">Достижения</button><button id="tab">'+(legends?'Топ-3':'Легенды Тайги')+'</button><button id="goPlay">Играть</button></div>';
+ $('medals').onclick=()=>openMenu('medals');$('tab').onclick=()=>openMenu(legends?'top':'legends');$('goPlay').onclick=selectMode;
  refreshPodium(legends)
 
 }
@@ -7448,7 +7654,7 @@ const Journal=(()=>{
    el.innerHTML='<div class="honors">'+medals.map(([label,info],j)=>
     '<div class="'+(earned&(1<<j)?'lit':'')+'"><canvas width="18" height="18" aria-label="'+(earned&(1<<j)?'Получено':'Закрыто')+'"></canvas><div><b>'+label+'</b><br>'+info+'</div></div>').join('')+
     '</div><div class="rules">Получено '+medals.filter((_,j)=>earned&(1<<j)).length+' из '+medals.length+' · Хранится в этом браузере</div>'+
-    '<div class="links"><button id="leave">Назад</button><button id="goPlay">Играть</button></div>';
+    '<div class="links"><button id="goPlay">Играть</button></div>';
    el.querySelectorAll('canvas').forEach((q,j)=>Draw.item(q.getContext('2d'),9,9,medals[j][2]))
  }
  return {tick,notice,reset,cabinet,badge}
