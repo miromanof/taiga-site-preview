@@ -3386,7 +3386,10 @@ function recordStep(input){
 const {rect,line}=Forest;
 const {plate,text}=Draw;
 // The big splash now belongs to the breach, not the last hit on the hedgehog.
-const game=adventure((effect,chain)=>{if(effect!=='splash'||f.stage===1)playSound(effect,chain)}),f=game.g;
+const game=adventure((effect,chain)=>{
+  if(effect==='crack'&&f.chase?.hit)playSound('thud');
+  if(effect!=='splash'||f.stage===1)playSound(effect,chain)
+}),f=game.g;
 const motion=matchMedia('(prefers-reduced-motion:reduce)');
 let audioEngine,buffers={},audioOn=false,musicOff=false,track=null;
 const songTime={east:0,baikal:0,night:0,snow:0,battle:0,chase:0,fanfare:0,victory:0};
@@ -3449,8 +3452,14 @@ function playSound(name,chain=1){
   const src=audioEngine.createBufferSource(),gain=audioEngine.createGain();
   // A rising impact on successive stomps, distinct from a berry pickup.
   if(name==='steak'&&chain>1)src.playbackRate.value=chain===2?1.18:1.36;
-  src.buffer=buffers[name];gain.gain.value=({pickup:.47,jump:.96,steak:.97,loss:.74,unlock:.85,crack:.39,thud:f.chase?.21:.62,bubbles:f.chase?.84:.104})[name]||.72;
-  src.connect(gain);gain.connect(audioEngine.destination);src.start()
+  src.buffer=buffers[name];gain.gain.value=({pickup:.47,jump:.96,steak:.97,loss:.74,unlock:.85,crack:f.chase?.hit ? .96:.39,thud:f.chase?.hit ? .34:f.chase?.21:.62,bubbles:f.chase?.hit ? .55:.104})[name]||.72;
+  src.connect(gain);gain.connect(audioEngine.destination);
+  if(name==='bubbles'&&f.chase?.hit){
+    // Use just one gulp from the longer underwater ambience.
+    const now=audioEngine.currentTime;
+    gain.gain.setTargetAtTime(0,now+.33,.045);
+    src.start(now,0,.55)
+  }else src.start()
 }
 function resize(){
   f.still=motion.matches;
