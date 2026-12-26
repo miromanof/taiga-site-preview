@@ -5943,7 +5943,7 @@ const mapping={Space:'up',ArrowUp:'up',KeyW:'up',ArrowLeft:'left',KeyA:'left',Ar
 // Sample a jump on contact and borrow its tick from the next animation frame.
 const tick=1/120;
 function inputStep(k){
-  const oldChase=f.chase,caught=oldChase?.hit;
+  const oldChase=f.chase,caught=oldChase?.hit,swimming=f.stage===1;
   // A release and re-press can arrive in the same display frame. Record both edges.
   if(jumpTap&&(f.chase||f.room||f.player).held&&f.stage!==1)recordStep({...k,up:false});
   else{
@@ -5957,6 +5957,8 @@ function inputStep(k){
   if(!caught&&f.chase?.hit){release();show()}
   acc-=tick;
   if(activeMode!==f.mode+f.stage+!!f.chase){
+    // The swim controls change meaning on land. Keep the running finger down.
+    if(swimming&&f.stage!==1){releaseButton($('jump'));releaseButton($('sink'))}
     jumpTap=false;show();acc=0
   }
 }
@@ -5981,17 +5983,36 @@ window.addEventListener('keydown',e=>{
   if(mapping[e.code]){e.preventDefault();if(!e.repeat&&!f.chase?.reveal&&!f.chase?.hit){const jump=mapping[e.code]==='up'&&!controls().up;keys.add(mapping[e.code]);if(jump)pressJump()}}
 });
 window.addEventListener('keyup',e=>keys.delete(mapping[e.code]));
+function liftPointer(id){
+  const el=pointers.get(id);
+  if(!el)return;
+  pointers.delete(id);
+  if(!Array.from(pointers.values()).includes(el))el.classList.remove('pressed')
+}
+function releaseButton(el){
+  for(const [id,button] of pointers)if(button===el)liftPointer(id)
+}
+// A release can be delivered outside the original control if capture is lost.
+for(const name of ['pointerup','pointercancel'])window.addEventListener(name,e=>liftPointer(e.pointerId),true);
 for(const el of document.querySelectorAll('[data-key]')){
   el.addEventListener('pointerdown',e=>{
     e.preventDefault();
-    const jump=el.dataset.key==='up'&&!controls().up;
+    const jump=el.dataset.key==='up';
+    // Each new jump contact is an edge, even if a WebView swallowed the last release.
+    if(jump)releaseButton(el);
+    liftPointer(e.pointerId);
     pointers.set(e.pointerId,el);el.classList.add('pressed');
-    if(el.setPointerCapture)el.setPointerCapture(e.pointerId);
+    try{el.setPointerCapture?.(e.pointerId)}catch{/* The global listeners still handle release. */}
     if(jump)pressJump();
     if(audioEngine?.state!=='running')bootAudio()
   });
-  const lift=e=>{pointers.delete(e.pointerId);if(!Array.from(pointers.values()).includes(el))el.classList.remove('pressed')};
-  el.addEventListener('pointerup',lift);el.addEventListener('pointercancel',lift);el.addEventListener('lostpointercapture',lift)
+  el.addEventListener('lostpointercapture',e=>{
+    if(pointers.get(e.pointerId)===el)liftPointer(e.pointerId)
+  });
+  // Touch events only reconcile releases. Never start a second jump from touchstart.
+  const reconcile=e=>{if(!e.targetTouches.length)releaseButton(el)};
+  el.addEventListener('touchend',reconcile,{passive:true});
+  el.addEventListener('touchcancel',reconcile,{passive:true})
 }
 function leave(){release();if(f.mode==='playing')pause()}
 window.addEventListener('blur',leave);
