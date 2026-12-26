@@ -1594,7 +1594,102 @@ const Actors = (() => {
       ])
     })
   }
-  return {hero,deer,boar,bear,fish,hedgehog,chef,steak,curled,owl,squirrel};
+  function lynx(c,x,y,face,t,state='run',s=1){
+    const frame=Math.floor(12*t)%8;
+    draw(c,x,y,face,s,'lynx'+frame,()=>{
+      const b=frame%4===1?-1:0;
+      // Feet stay planted through the backstroke. The near and far pairs pass in shadow.
+      function leg(hip,front,far,phase){
+        const d=[5,3,0,-3,-5,-3,0,4][phase],lift=[0,0,0,0,0,2,4,3][phase];
+        const foot=hip+d,ankle=-4-lift;
+        const knee=hip+Math.round(d*.55)+(front?-1:1);
+        const fur=far?'4':'6',shade=far?'2':'4';
+        stroke(hip-2,-12+b,knee-2,-8,shade,4);
+        stroke(hip-1,-12+b,knee-1,-8,fur,3);
+        stroke(knee-1,-7,foot-1,ankle,shade,3);
+        stroke(knee,-7,foot,ankle,far?'l':'C',2);
+        box(foot-1,ankle+2,5,2,far?'3':'I');
+        box(foot,ankle+2,3,1,far?'l':'V');dot(foot+3,ankle+3,far?'F':'W');
+        if(!far){dot(hip,-10,'3');dot(knee,-7,'4')}
+      }
+      leg(-9,false,true,(frame+5)%8);leg(7,true,true,(frame+1)%8);
+      matrix(-19,-20+b+(frame<4?0:1),[
+        '.XX....','XxX....','XW6....','.V76...','..I665.','...4565'
+      ]);
+      matrix(-14,-19+b,[
+        '...87777.........7777....',
+        '..7666667777777776666777.',
+        '.76633666666666666446666.',
+        '6666436666336663666466556',
+        '6536666356646646666663666',
+        '6546666666666666336666656',
+        '5566336656636656636556666',
+        '.5664365666666666666556IW',
+        '.55666553456666IWWWWWWVVV',
+        '..5566555IWWVVVVVVVVVWVI.',
+        '...45554..IIIWWWWIIIII...'
+      ]);
+      leg(-10,false,false,(frame+1)%8);leg(7,true,false,(frame+5)%8);
+      matrix(4,-29+b,[
+        '..X.........X...',
+        '..X........X....',
+        '.XK.......KX....',
+        '.X7X......6X....',
+        '.K876....676....',
+        '.K8p37676676....',
+        '.46p35636646....',
+        '.566664666677...',
+        '.6646666777I6...',
+        '56663366K###6...',
+        '.6556666XgwK66..',
+        '5I8664566KK6783K',
+        '.WVVVVVWWVVVVV#X',
+        'VVIWVWWVVV43KK..',
+        '.IVVWWWWIVVVV...',
+        '...IVVWI..II....',
+        '....IWI.........',
+        '.....I..........'
+      ]);
+    })
+  }
+  function chipmunk(c,x,y,face,t,state='run',s=1){
+    const jump=state==='jump',low=state==='crouch',frame=Math.floor(t*15)%6;
+    draw(c,x,y,face,s,'chip'+state+frame,()=>{
+      const b=low?2:jump?-1:frame%3===1?-1:0;
+      const wave=jump?2:low?-2:frame<3?0:1;
+      matrix(-21,-12+wave,[
+        '...67776.....','..78WW776....','.674456666...',
+        '44.....5666..','........4566.','.........4566','..........456'
+      ]);
+      stroke(-11,-7+wave,-8,-6+b,'5',2);
+      if(low)stroke(-11,-8,-9,-5,'6',1);
+      const d=jump?4:low?0:[3,1,-1,-3,-1,1][frame];
+      for(const far of [true,false]){
+        if(!far)matrix(-10,-12+b,[
+          '....77777.......','..761111117766..',
+          '.61VVVVVVI11176.','61V111111WWWWI6.',
+          '6166666661111166','5667656666666666',
+          '56666666666WII66','.56665IWWVVVVWI.',
+          '..454...IIIII...'
+        ]);
+        for(const front of [true,false]){
+          const root=front?3:-7;
+          const offset=(front?1:-1)*(far&&!jump?-d:d);
+          const lift=jump?(far?2:1):low?0:(frame>2)===far?1:0;
+          const foot=root+offset;
+          stroke(root,-5+b,foot-1,-2-lift,far?'3':'5',2);
+          box(foot,-1-lift,3,1,far?'l':'I');
+        }
+      }
+      matrix(1,-15+b,[
+        '..76...66....','.7436.677....','.63367656....',
+        '.665566677...','56667888I66..','66I81#w#336..',
+        '56WV1##1I673.','5WVVVWWVVV8#K','.IVVVVVWVI3..',
+        '..IWWIII33...','...II........'
+      ]);
+    })
+  }
+  return {hero,deer,boar,bear,fish,hedgehog,chef,steak,curled,owl,squirrel,lynx,chipmunk};
 })();
 
 ;
@@ -2541,6 +2636,7 @@ const Routes=(()=>{
       }
     }else{
       const banks=shores[stage],last=banks.at(-1);
+      const nightPack=stage===2&&g.version>=12;
       g.end=last[0]+last[2];g.stops=[];g.plats=[];
       banks.forEach(([x,y,len,kind],i)=>{
         const lip=g.easy&&i?Math.max(0,Math.min(28,x-banks[i-1][0]-banks[i-1][2]-28)):0;
@@ -2555,11 +2651,14 @@ const Routes=(()=>{
         if(stage===0&&[820,1880].includes(x)||stage===2&&x===1610){
           for(let j=0;j<3;j++){
             const cx=x+58+j*114;
-            g.creatures.push({x:cx,y,home:cx,base:y,kind:'boar',face:1,range:9,cool:1,vy:0,dead:false})
+            // Separate lanes keep all three bounces possible by the hidden step.
+            g.creatures.push({x:cx,y,home:cx,base:y,kind:nightPack?'chipmunk':'boar',
+              face:1,range:nightPack?26:9,cool:1,vy:0,dead:false})
           }
           return
         }
         const home=Math.round(x+len*.66),range=Math.floor(len*.2);
+        if(nightPack)kind=kind==='deer'?'lynx':'chipmunk';
         g.creatures.push({x:home,y,base:y,home,range,kind,face:-1,vy:0,cool:home%3*.45+.45,dead:false});
         if(i<banks.length-1&&banks[i+1][0]-x-len<116)row(x+len-14,y-46,4,26);
       });
@@ -2600,7 +2699,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=11;
+const RULES_VERSION=12;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -2905,6 +3004,42 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }
     g.shots=g.shots.filter(q=>q.ttl>0&&q.x>p.x-350)
   }
+  function chipmunk(a,p,dt){
+    if(a.hop){
+      const h=a.hop;
+      h.time+=dt;
+      const u=min(1,h.time/h.duration);
+      a.x=h.from+h.travel*u;
+      a.y=a.base-4*h.height*u*(1-u);
+      if(u===1){
+        a.hop=null;a.rest=.11;a.cool=1.16;
+        burst(a.x,a.base-1,'dust',3)
+      }
+      return
+    }
+    if(a.rest>0){a.rest-=dt;return}
+    if(a.wind>0){
+      a.wind-=dt;
+      if(a.wind<=0){
+        const distance=abs(a.target-a.x);
+        a.hop={from:a.x,travel:a.target-a.x,height:min(14,7+distance*.14),time:0,duration:.23+distance*.0036};
+        burst(a.x-a.face*5,a.base-1,'dust',3);
+        sound('hop')
+      }
+      return
+    }
+    a.cool-=dt;
+    const dx=p.x-a.x,dir=sign(dx),left=a.home-a.range,right=a.home+a.range;
+    // Telegraph the direction before takeoff. The jump never tracks a dodging player.
+    if(a.cool<=0&&abs(dx)<=107&&abs(p.y-a.base)<43&&abs(dx)>17){
+      const target=clamp(a.x+dir*52,left,right);
+      if(abs(target-a.x)>=19){
+        a.face=dir;a.target=target;a.wind=.2;return
+      }
+    }
+    a.x=clamp(a.x+a.face*dt*56,left,right);
+    if(a.x<=left||a.x>=right)a.face=a.x<=left?1:-1
+  }
   function walk(dt,k){
     const p=g.player;
     if(g.stage>=2&&g.stage<BOSS)bridges(dt,p);
@@ -2953,17 +3088,23 @@ function adventure(sound=()=>{},route=STAGE_ORDER){
     }
     dt*=g.rate;
     for(const a of g.creatures){
-      if(g.mode!=='playing'||a.dead||(!a.departing&&abs(p.x-a.x)>480))continue;
+      // Start patrolling before the animal enters even the widest phone viewport.
+      const activeRadius=a.kind==='lynx'||a.kind==='chipmunk'?650:480;
+      if(g.mode!=='playing'||a.dead||(!a.departing&&abs(p.x-a.x)>activeRadius))continue;
       if(a.kind==='owl'){owl(a,p,dt,prev);continue}
-      a.x+=a.face*dt*((a.kind==='deer'?42:54)+g.stage*4);
-      if(abs(a.x-a.home)>a.range)a.face=sign(a.home-a.x);
-      a.cool-=dt;
-      if(a.kind==='deer'&&a.cool<=0){a.vy=-134;a.cool=1.25+(a.home%7)*.09}
-      a.y=min(a.base,a.y+a.vy*dt);a.vy=a.y>=a.base?0:a.vy+510*dt;
-      const top=a.y-(a.kind==='bear'?25:23);
-      if(abs(a.x-p.x)>(a.kind==='bear'?23:20)||p.y<top||p.y-25>a.y-2)continue;
-      if(p.vy>=0&&prev<a.y-10&&!p.floor){
-        a.dead=true;takeSteak(a.x,a.y-12);p.vy=k.up?-263:-199;p.cut=false;p.y=top;
+      const small=a.kind==='chipmunk',bear=a.kind==='bear',oldY=a.y;
+      if(small)chipmunk(a,p,dt);
+      else{
+        a.x+=a.face*dt*((a.kind==='deer'||a.kind==='lynx'?42:54)+g.stage*4);
+        if(abs(a.x-a.home)>a.range)a.face=sign(a.home-a.x);
+        a.cool-=dt;
+        if(a.kind==='deer'&&a.cool<=0){a.vy=-134;a.cool=1.25+(a.home%7)*.09}
+        a.y=min(a.base,a.y+a.vy*dt);a.vy=a.y>=a.base?0:a.vy+510*dt;
+      }
+      const top=a.y-(small?(a.wind>0||a.rest>0?10:13):bear?25:23);
+      if(abs(a.x-p.x)>(small?16:bear?23:20)||p.y<top||p.y-25>a.y-2)continue;
+      if(p.vy>=0&&prev<(small?oldY-6:a.y-10)&&!p.floor){
+        a.dead=true;takeSteak(a.x,a.y-(small?7:12));p.vy=k.up?-263:-199;p.cut=false;p.y=top;
 
       }else hurt(sign(p.x-a.x)||-1)
     }
@@ -3749,7 +3890,7 @@ const Draw=(()=>{
         if(water)Actors.fish(g,x,y,-1,t,a.kind);
         else Actors.owl(g,x,y,-1,t,a.dive>0);
         if(a.wind>0){disk(g,'#a42835',x,y-26,6);text(g,'!',x,y-29,light)}
-      }else Actors[a.kind](g,x,y,a.face,t,y<a.base?'jump':'run')
+      }else Actors[a.kind](g,x,y,a.face,t,a.wind>0||a.rest>0?'crouch':a.hop||y<a.base?'jump':'run')
     }
     for(const a of f.sentries){
       const x=R(a.x)-offset,y=R(a.y);
@@ -4444,7 +4585,7 @@ const songTime={east:0,baikal:0,night:0,snow:0,battle:0,chase:0,fanfare:0,victor
 const voices=new Set(),recentFX=new Map();
 let suspendedFX=[];
 const effects={
-  pickup:['pickup',.47],jump:['jump',.96],steak:['steak',.97],loss:['loss',.74],unlock:['unlock',.85],
+  pickup:['pickup',.47],jump:['jump',.96],hop:['jump',.28,1.68],steak:['steak',.97],loss:['loss',.74],unlock:['unlock',.85],
   fracture:['fracture',.67],breach:['breach',.49],startle:['jump',.96,1.34],
   bolt:['bolt',.73],passby:['passby',.49],wash:['wash',.39],finish:['stomp',.52],
   land:['stomp',.118,1.51],stomp:['stomp',.52,1.07],roll:['roll',.47],quill:['quill',.47],
@@ -4717,7 +4858,7 @@ function show(){
   const c=panel($('dialogTitle'),caption.length*6,7);
   text(c,caption,0,0,'#ffcf6a',1,false);
   const manual='← → Бег &nbsp; · &nbsp; '+(touch?'↑':'Пробел')+' Прыжок &nbsp; · &nbsp; ↑ ↓ Плавание';
-  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Собирай буузы. С треснувшего бревна успей спрыгнуть за '+(f.easy?'1,2':'0,5')+' секунды.','Собирай чебуреки, уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
+  const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Бурундук присел? Сейчас прыгнет! С треснувшего бревна спрыгни за '+(f.easy?'1,2':'0,5')+' секунды.','Собирай чебуреки, уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.'];
   $('copy').innerHTML=isHelp?
     '<div id="guide"><p class="manual">'+manual+'</p><div class="finds">'+
     '<div class="guideRow"><canvas id="helpPoint" aria-label="Ягоды, голомянки, чебуреки и буузы"></canvas><span>Еда даёт по 1 очку.<br>Каждые 8 порций вернут сердце.</span></div>'+
