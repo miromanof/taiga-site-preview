@@ -9568,7 +9568,7 @@ function explicitNickname(name){
 let chosenMode='easy';
 const paths=[
   ['easy','Прогулка','Легко'],
-  ['training','Тренировка','Как в лиге'],
+  ['training','Тренировка','Посложнее'],
   ['league','Дикая лига','На рекорд']
 ];
 
@@ -9633,16 +9633,16 @@ function showModes(copy){
     play.disabled=false;play.onclick=null;
     if(id==='league'){
       details.innerHTML='<div class="leagueIntro"><b id="place" role="status">Проверяем попытки…</b>'+
-        '<span>4 сердца. Один старт — одна попытка.</span>'+
+        '<span>Попади в тройку лучших за месяц!<br>Один старт — одна попытка.</span>'+
         '<button id="leagueRules">Правила лиги</button></div>'+podiumMarkup();
       $('leagueRules').onclick=()=>openMenu('rules');
       refreshPodium(false,true);
       armLeague($('place'),play);
     }else{
       const easy=id==='easy';
-      details.innerHTML='<div class="modeNote"><b>'+(easy?'6 сердец':'4 сердца')+' · Вне зачёта</b><span>'+
-        (easy?'Прыжки выше, звери медленнее, боссы слабее.<br>Брёвна держатся 1,2 секунды. Попытки без ограничений.':
-          'Сложность та же, что в Дикой лиге.<br>Тренируйся сколько угодно. Попытки в лиге сохранятся.')+'</span></div>';
+      details.innerHTML='<div class="modeNote"><b>'+(easy?'Пока готовится заказ':'Хочется посложнее?')+'</b><span>'+
+        (easy?'Прогуляйся по тайге и собери угощения.<br>У тебя 6 сердец, а звери никуда не спешат.':
+          'У тебя 4 сердца, а звери бегают быстрее.<br>Тренируйся сколько хочешь.')+'</span></div>';
       play.onclick=()=>start(easy)
     }
   }
