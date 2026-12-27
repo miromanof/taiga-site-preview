@@ -1674,6 +1674,9 @@ jobs:
         run: |
           test -s game-source/taigario/index.html
           install -Dm644 game-source/taigario/index.html site/taigario/index.html
+          for asset in game.webmanifest taigario-180.png taigario-192.png taigario-512.png; do
+            install -Dm644 "game-source/taigario/$asset" "site/taigario/$asset"
+          done
       - name: Build the Tilda loader and connect embedded navigation
         run: |
           node --test game-source/tilda/bridge.test.cjs
