@@ -106,6 +106,7 @@ kbd{font:inherit;font-weight:700;line-height:1.55;border:1px solid #f1d69791;bor
 #pad [data-key="left"]::before{left:calc(-7 * var(--u))}
 #pad [data-key="right"]::before{right:calc(-7 * var(--u))}
 #pad #jump{position:relative;width:calc(72 * var(--u));height:calc(52 * var(--u))}
+#jump.jump-cue canvas{filter:drop-shadow(0 0 calc(3 * var(--u)) #ffcb50) brightness(1.16)}
 #jump::before{content:"";position:absolute;inset:calc(-9 * var(--u)) calc(-7 * var(--u)) calc(-3 * var(--u)) calc(-10 * var(--u))}
 #swimStick{position:absolute;left:calc(var(--safe-left) + 15 * var(--u));bottom:calc(var(--safe-bottom) + 10 * var(--u));width:clamp(94px,85 * var(--u),156px);height:auto;touch-action:none;cursor:grab}
 #swimStick:active{cursor:grabbing}
@@ -1829,6 +1830,35 @@ const Actors = (() => {
       matrix(3,ready?-15:-10,white?['.wc','wwcB','ccBB']:['.65','4543','3334']);
     })
   }
+  function hawk(c,x,y,face,t,dive){
+    const phase=dive?4:Math.floor(t*8)%4;
+    draw(c,x,y,face,1,'hawk'+phase,()=>{
+      const lift=[-13,-5,4,-5,-9][phase];
+      // Swept primaries, barred tail and a hooked beak in profile.
+      for(let j=0;j<5;j++){
+        stroke(2,-8+j,11-j,-10+lift+j*2,['b','B','Z','z','n'][j],2);
+      }
+      matrix(-19,-11,[
+        'wZZizz..............ZZbbbZZ....',
+        '.BZZiZZzzzzzzzzzzzzZBBBBbbbZ...',
+        '..ZBZiZZBBBBBBBBZZZziiiiiiiZZ..',
+        '...ZZizzzZBBBBBBZZZwX11zyyZZZ..',
+        '......ZzzZZZZZzZZZii##yy#gggo..',
+        '.........ZzZZZBBBZVwwwwV..gggo.',
+        '............ZzZBVwVVVVV....oo..',
+        '..............VlVllVlW.....o...',
+        '................VWWVV..........',
+        '................oggog..........'
+      ]);
+      for(let j=0;j<6;j++){
+        const end=-15+j,l=-8+lift+2*j;
+        stroke(-1,-10+j,end,l,['c','b','B','Z','z','n'][j],2);
+        stroke(end,l,end-3,l+(dive?-1:Math.sign(lift)*2),j%2?'z':'Z',2)
+      }
+      stroke(-9,-7+Math.round(.5*lift),-6,-6+Math.round(.5*lift),'c');
+      dot(5,-8,'g')
+    })
+  }
   function owl(c,x,y,face,t,dive,golden=false,scale=1){
     const phase=dive?2:Math.floor(t*9)%4;
     draw(c,x,y,face,scale,'owl'+phase+(golden?'gold':''),()=>{
@@ -1941,7 +1971,7 @@ const Actors = (() => {
       ]);
     })
   }
-  return {hero,deer,boar,bear,fish,hedgehog,chef,trophy,basket,curled,owl,squirrel,lynx,chipmunk};
+  return {hero,deer,boar,bear,fish,hedgehog,chef,trophy,basket,curled,hawk,owl,squirrel,lynx,chipmunk};
 })();
 
 ;
@@ -3013,12 +3043,13 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=25;
+const RULES_VERSION=26;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
   function roll(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const a={age:0,distance:0,velocity:0,hero:classic?159:174,y:218,vy:0,held:false,buffer:0,hit:0,obstacles:[],passedBoughs:[],next:530,flash:0,landed:0};
+  const assisted=version>=26;
   const rhythm=version>=17,initial=easy?128:156;
   const top=rhythm?initial*3:easy?248:348,accel=rhythm?(easy?4.6:7.8):easy?2.4:4.8;
   if(rhythm)a.initial=initial;
@@ -3027,6 +3058,11 @@ function createChase(season,easy,version=RULES_VERSION){
   function fork(at,speed){
     const length=Math.round(speed*2.35);
     a.forks.push({x:at,end:at+length,split:at+Math.round(.85*speed),gap:Math.round(speed*.42),upper:false,entered:false,stars:0});
+    if(assisted){
+      const deck=a.forks[a.forks.length-1];
+      deck.entry={launch:at-speed*.31,bonus:true};
+      deck.jump={launch:deck.split-speed*.19,bonus:true}
+    }
     a.next=at+length+Math.round(speed*.95)
   }
   // Plan spacing at the projected speed on arrival. The same course fits every phone.
@@ -3091,6 +3127,7 @@ function createChase(season,easy,version=RULES_VERSION){
       if(early&&roll()<.46+.47*pressure)ground(at(.225),0)
     }
     Object.assign(a.obstacles[first],{cue:long?'hold':'tap',takeoff:launch});
+    if(assisted)a.obstacles[first].launch=launch;
     // Clip a long jump after a short obstacle. At 3×, quick runs of taps
     // alternate with low boughs and very late, high jumps.
     const flight=long?.66:.435;
@@ -3113,6 +3150,7 @@ function createChase(season,easy,version=RULES_VERSION){
     if(version>=11&&!easy&&speed===top){sprintGroup(ground);return}
     const type=Math.floor(roll()*3);
     ground(a.next,type);
+    if(assisted)a.obstacles[a.obstacles.length-1].launch=a.next-speed*.282;
     const pair=effort>.32&&roll()<(easy?.27:.65)*effort;
     if(pair)ground(a.next+36,type===0?2:0);
     // Keep a running interval either side of a branch, even after a double obstacle.
@@ -3128,7 +3166,21 @@ function createChase(season,easy,version=RULES_VERSION){
       a.next+=Math.ceil(Math.min(top,speed+accel)*interval)
     }
   }
-  let jumpTicks=0,quick=false,pressTime=0;
+  let jumpTicks=0,quick=false,pressTime=0,shortJump=false;
+  // Share the highlighted timing window with the input handler. Each row
+  // has just one launch, even when it contains two rocks and a tall centre.
+  function guide(pos,speed,deck){
+    let target=a.obstacles.find(o=>o.launch!=null&&!o.used&&o.launch>pos-speed*(o.cue?.095:.18));
+    if(deck){
+      const gate=!deck.entered?deck.entry:deck.upper?deck.jump:null;
+      if(gate&&!gate.used&&gate.launch>pos-speed*.11&&(!target||gate.launch<target.launch))target=gate
+    }
+    const lead=target?(target.launch-pos)/speed:Infinity;
+    if(lead>1.3){a.prompt=null;return}
+    const window=easy?.36:.32-.12*Math.max(0,Math.min(1,speed/initial-2));
+    a.prompt={target,lead,window,go:lead<=window};
+    return target
+  }
   a.step=(dt,k,sound)=>{
     a.age+=dt;
     if(a.hit){
@@ -3144,19 +3196,41 @@ function createChase(season,easy,version=RULES_VERSION){
     if(a.age<2){a.held=!!k.up;return false}
     const speed=modern?Math.min(top,initial+(a.age-2)*accel):(easy?128:156)+Math.min(easy?108:168,(a.age-2)*(easy?1.6:2.1));
     a.velocity=speed;a.distance+=speed*dt;
-    if(k.up&&!a.held)a.buffer=.13;
+    const pressed=k.up&&!a.held;
+    if(pressed)a.buffer=.13;
     a.held=!!k.up;
     pressTime=k.up?pressTime+dt:0;
     const pos=a.distance+a.hero,deck=a.forks[0];
+    if(assisted){
+      const target=guide(pos,speed,deck);
+      if(pressed&&target&&a.prompt.go&&!a.queued)a.queued=target;
+      if(a.queued){
+        if(pos>a.queued.launch+speed*.19)a.queued=null;
+        else a.buffer=pos>=a.queued.launch?dt:0
+      }
+    }
     if((a.y>=218||deck?.upper&&a.y===180&&a.vy===0)&&a.buffer>0){
-      quick=pos>=a.rapidAt&&!(deck&&pos>=deck.x-speed*.51&&pos<=deck.end);
+      const target=a.queued;
+      quick=target?!!target.cue:pos>=a.rapidAt&&!(deck&&pos>=deck.x-speed*.51&&pos<=deck.end);
       jumpTicks=0;
-      a.vy=quick?-360:easy?-296:-275;a.buffer=0;sound('jump')
+      a.vy=quick?-360:easy?-296:-275;a.buffer=0;sound('jump');
+      if(assisted){
+        shortJump=target?.cue==='tap';
+        if(target){
+          target.used=true;a.queued=null;a.prompt=null;
+          // Align a slightly late tap with the same arc shown over the rocks.
+          const advance=Math.min(quick?11:9,Math.floor((pos-target.launch)/speed/dt));
+          for(let j=0;j<advance;j++){
+            if(quick)jumpTicks++;
+            a.vy+=dt*(quick?1080:728);a.y+=dt*a.vy
+          }
+        }
+      }
     }
     a.buffer-=dt;
     const prev=a.y;
     // A buffered tap must stay short even if the next press has begun.
-    if(quick&&jumpTicks++===16&&pressTime<.133)a.vy=-38;
+    if(quick&&jumpTicks++===16&&(assisted?shortJump:pressTime<.133))a.vy=-38;
     a.vy+=dt*(quick?1080:728);a.y+=a.vy*dt;
     if(a.y>=218){a.y=218;a.vy=0;quick=false}
     if(deck){
@@ -3499,12 +3573,13 @@ const Outings=(()=>{
       if(!sites[s])return;
       const course={
         0:{pots:[[1356,199,'tea']],owls:[7116],skip:[284,878,992,1444,2525,3570,3911,5457,5845,6376],guards:[2961,5210,7101],omit:[1127,2588,6126],charge:3900},
-        3:{pots:[[1296,222,'nuts'],[4910,197,'tiny']],owls:[],skip:[217,987,1334,2413,3164,3624,4010,4958,6316],guards:[1658,2914,4751,6343,7439,8581],omit:[958,1268,3160,4279,4579],charge:5430},
+        3:{pots:g.version>=26?[[4910,197,'tiny']]:[[1296,222,'nuts'],[4910,197,'tiny']],owls:[],skip:[217,987,1334,2413,3164,3624,4010,4958,6316],guards:[1658,2914,4751,6343,7439,8581],omit:[958,1268,3160,4279,4579],charge:5430},
         2:{pots:[[984,159,'bees'],[5430,203,'golden']],owls:[506,1611,2197,3848,5665,6355,6935,7590],skip:[225,568,1020,1668,1782,2673,3863,4172,5473,6106,6859,7493],guards:[2218,4607,6134,7274,7923],omit:[984,986,2596,3453,5171,6087],charge:6100}
       }[s];
       a.startAt=course.charge;
       a.pots=course.pots.map(([x,y,key])=>({x,y,key}));
       g.creatures=g.creatures.filter(o=>o.kind==='owl'?course.owls.includes(o.home):!course.skip.includes(o.x));
+      if(s===0&&g.version>=26)for(const o of g.creatures)if(o.kind==='owl')o.kind='hawk';
       g.sentries=g.sentries.filter(o=>course.guards.includes(o.x));
       if(g.easy){
         // Keep the low route forgiving, reserving crumbling steps for bonus paths.
@@ -3521,7 +3596,13 @@ const Outings=(()=>{
       if(s===3)g.traps=g.traps.filter(o=>[1590,2849,4296,5680,6309,7036,7644].includes(o.x));
       if(s===2){
         a.camp=5;
-        for(const o of g.creatures)if(o.kind==='owl'&&o.home===3848)o.golden=true
+        for(const o of g.creatures)if(o.kind==='owl'&&o.home===3848){
+          o.golden=true;
+          if(g.version>=26){
+            o.x=o.home=3786;o.y=181;
+            a.owlAt=o.home
+          }
+        }
       }
       return
     }
@@ -3566,7 +3647,7 @@ const Outings=(()=>{
     const a=g.outing;
     q.used=true;q.flash=1.1;
     if(q.key==='tea')a.tea=10;
-    if(q.key==='nuts')a.nuts=5;
+    if(g.version<26&&q.key==='nuts')a.nuts=5;
     if(q.key==='bees')a.bees=2;
     if(q.key==='tiny'){a.tiny=6;g.giant=0}
     if(q.key==='golden')g.extras+=30;
@@ -3606,7 +3687,7 @@ const Outings=(()=>{
       rock.vy+=dt*565;rock.y+=dt*rock.vy;
       const ground=(floor?floor[1]:224)-14;
       if(rock.y>ground){rock.y=ground;rock.vy=-131;if(abs(p.x-rock.x)<202)sound('land')}
-      for(const o of g.creatures)if(!o.dead&&o.kind!=='owl'&&abs(o.x-rock.x)<25&&abs(o.y-14-rock.y)<23){
+      for(const o of g.creatures)if(!o.dead&&o.kind!=='owl'&&o.kind!=='hawk'&&abs(o.x-rock.x)<25&&abs(o.y-14-rock.y)<23){
         o.dead=true;burst(o.x,o.y-11,'gold');sound('stomp');
         if(abs(p.x-rock.x)<165){g.extras+=15;g.fx.push({type:'trick',x:o.x,y:o.y-30,vx:0,vy:-40,left:.8})}
       }
@@ -3920,6 +4001,14 @@ const Crossings=(()=>{
         [7830,0,'log'],[8500,-37,'rock'],[8500,39,'rock'],[8790,-31,'trunk'],
         [9340,33,'eddy'],[9695,0,'log']])
       ]){
+        // A clear landing after the third transfer. The catch leads back to midstream.
+        if(g.version>=26&&type==='trunk'){
+          for(let j=0;j<3;j++){
+            const u=x-50+j*50;
+            a.food.push({x:u,y:stream(u)-19-(2-j)*12})
+          }
+          continue
+        }
         a.obstacles.push({x,lane,type});
         if(type==='log')drops(x-62,5,31,0,44);
         else if(lane<=0||![3870,8500].includes(x))drops(x-50,3,50,[3870,8500].includes(x)?0:lane<5?47:-47)
@@ -4280,7 +4369,25 @@ function adventure(sound=()=>{},customOrder=null){
       p.vx=direction*95;p.vy=g.stage===1?-55:-138;p.floor=false;p.safe=g.easy?2.45:1.55;p.knock=.19
     }
   }
+  // This bird waits by the landing beyond the gap. A nearby jump calls
+  // her under the player's feet, including a short tap from the lower bank.
+  function liftOwl(a,p,dt){
+    const near=abs(p.x-a.home)<=120;
+    const airborne=near&&!p.floor&&p.y<194&&p.knock<=0;
+    const reaching=airborne||a.catchTime>0;
+    a.catchTime=airborne?.18:max(0,(a.catchTime||0)-dt);
+    const targetX=reaching?p.x:clamp(p.x+40,a.home-50,a.home+70);
+    const targetY=reaching?p.y+14:(near&&p.y<156?107:181)+4*sin(g.time*3);
+    a.x=toward(a.x,targetX,dt*(reaching?350:98));
+    a.y=toward(a.y,targetY,dt*(reaching?370:94));
+    if(!reaching||p.y>205||abs(a.x-p.x)>24||abs(a.y-p.y-14)>16)return;
+    a.dead=true;g.outing.owl=true;g.owls++;
+    p.vy=0;p.floor=false;p.cut=false;p.ride=null;
+    burst(p.x,p.y,'gold',12);addCombo(p.x,p.y);
+    Outings.begin(g,'owl',sound)
+  }
   function owl(a,p,dt,prev){
+    if(g.version>=26&&a.golden)return liftOwl(a,p,dt);
     const oldY=a.y;
     if(a.departing){
       // Continue the upward tangent, then glide away outside the viewport.
@@ -4444,7 +4551,7 @@ function adventure(sound=()=>{},customOrder=null){
     p.buffer-=dt;
     if(k.up&&!p.held)p.buffer=.13;
     if(p.buffer>0&&p.coyote>0&&p.knock<=0){
-      if(g.outing.nuts)Outings.launch(g,p,sound);
+      if(g.version<26&&g.outing.nuts)Outings.launch(g,p,sound);
       p.buffer=0;p.coyote=0;p.minRise=g.legacy?0:.065;p.vy=g.easy?-318:-287;p.floor=false;p.cut=true;
       burst(p.x,p.y,'dust',4);sound('jump')
     }else if(g.feather>0&&k.up&&!p.held&&!p.second&&p.knock<=0&&!p.floor){
@@ -4500,7 +4607,7 @@ function adventure(sound=()=>{},customOrder=null){
       // Start patrolling before the animal enters even the widest phone viewport.
       const activeRadius=a.kind==='lynx'||a.kind==='chipmunk'?650:480;
       if(g.trip||g.mode!=='playing'||a.dead||(!a.departing&&abs(p.x-a.x)>activeRadius))continue;
-      if(a.kind==='owl'){owl(a,p,dt,prev);continue}
+      if(a.kind==='owl'||a.kind==='hawk'){owl(a,p,dt,prev);continue}
       if(g.giant>0&&abs(p.x-a.x)<127){
         if(abs(p.x-a.x)<29&&p.y>a.y-29&&p.y-54<a.y){
           a.dead=true;takeTrophy(a.kind,a.x,a.y-12);continue
@@ -5358,7 +5465,8 @@ const Draw=(()=>{
     }
     const intro=['Прыгай на зверей сверху','Лови голомянок · бери жёлтые баллоны','Собирай буузы · берегись сов','Собирай чебуреки · берегись льда'][f.stage];
     const tip=f.ride?f.ride.warning||(f.age<4?(f.ride.rail?'Влево тормози · вправо разгоняйся':'Вверх и вниз управляй плотом'):''):'';
-    const line=f.ride?(f.ride.warning||(f.toastTime>0?f.toast:tip)):f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
+    const invite=f.outing?.owlAt&&!f.outing.owl&&f.player.x>f.outing.owlAt-155&&f.player.x<=f.outing.owlAt+120;
+    const line=invite?'Прыгни рядом с золотой совой':f.ride?(f.ride.warning||(f.toastTime>0?f.toast:tip)):f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
     if(!line&&f.rewardNote&&!f.arrival)Outdoor.reward(g,f,w);
     if(line){const size=line.length*6+18,top=f.stage===1?53:38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
     if(pad)g.restore()
@@ -5455,12 +5563,19 @@ const Draw=(()=>{
     for(const a of f.creatures){
       if(a.dead||a.x<offset-30||a.x>w+offset+30)continue;
       const x=R(a.x)-offset,y=R(a.y);
-      if(water||a.kind==='owl'){
+      if(water||a.kind==='owl'||a.kind==='hawk'){
         if(water)Actors.fish(g,x,y,-1,t,a.kind);
+        else if(a.kind==='hawk')Actors.hawk(g,x,y,-1,t,a.dive>0);
         else {
           const golden=a.golden&&!f.outing.owl;
           Actors.owl(g,x,y,-1,t,a.dive>0,golden);
-          if(golden)spark(g,x+6,y-23,3,amber)
+          if(golden){
+            for(let i=0;i<3;i++)spark(g,x+R(21*sin(2*t+i*2.1)),y-10+R(14*sin(4*t+i*2.1)),i===1?2:1,amber);
+            if(f.version>=26){
+              const v=y-30+R(2*sin(t*5));
+              for(let j=0;j<5;j++)rect(g,amber,x+j-4,v+j,9-2*j,1)
+            }
+          }
         }
         if(a.wind>0){disk(g,'#a42835',x,y-26,6);text(g,'!',x,y-29,light)}
       }else Actors[a.kind](g,x,y,a.face,t,a.wind>0||a.rest>0?'crouch':a.hop||y<a.base?'jump':'run')
@@ -6583,22 +6698,9 @@ const CrossingArt=(()=>{
      }else if(o.type==='rock'){
        wake(c,x+3,y,t,1.3);d(c,'#164f5a',x,y+2,20,13);
        stones(c,x,y+10,true);r(c,foam,x-10,y+9,17,2);r(c,foam,x+13,y+4,6,2)
-     }else{
-       if(o.type==='log'){
-         fallenPine(c,x,y,o,t);
-         if(x>X+16)arrow(c,x-26,y+p.lane-9+R(2*sin(t*7)));
-         continue
-       }
-       const len=40;
-       for(let j=-len;j<=len;j++){
-         const z=R(sin(j*.09)*3+j*.08);
-         r(c,'#1c2531',x-9+z,y+j,19,2);r(c,'#743932',x-7+z,y+j,15,2);
-         r(c,'#af5d39',x-5+z,y+j,7,2);r(c,'#e49c50',x-5+z,y+j,2,2);
-         if(j%5===0)r(c,foam,x-14+z+sin(t*8+j)*2,y+j,4,3);
-         if(j%28===0)l(c,'#51282a',x+4+z,y+j,x+14,y+j-7,4)
-       }
-       for(const s of [-1,1]){d(c,ink,x+5*s,y+len*s,9,5);d(c,'#ffc576',x+5*s,y+len*s,7,4)}
-
+     }else if(o.type==='log'){
+       fallenPine(c,x,y,o,t);
+       if(x>X+16)arrow(c,x-26,y+p.lane-9+R(2*sin(t*7)));
      }
    }
    const edge=10400-off;
@@ -7635,36 +7737,49 @@ const Runner=(()=>{
    }
  }
  function jumps(g,a,w,f){
-   const pos=a.hero+a.distance;
-   const cues=a.obstacles.filter(o=>o.cue&&o.takeoff>pos-a.velocity*.10);
-   const mark=(x,y,long)=>{
-     const color=long?gold:'#77ffe0';
-     for(let j=0;j<(long?2:1);j++){
-       const v=y+5*j-(long?3:0);
-       l(g,color,x-5,v+4,x,v,2);l(g,color,x,v,x+5,v+4,2)
+   const q=a.prompt;
+   if(!q||a.hit)return;
+   const o=q.target,ready=q.go,accepted=!!a.queued;
+   const mint='#87f6ce',color=accepted?mint:ready?gold:frost;
+   const from=R(o.launch-a.distance),bonus=o.bonus;
+   const nearEdge=a.forks[0]?.jump===o;
+   // One dotted arc spans the whole obstacle, even a three-piece outcrop.
+   if(!bonus&&from<w&&q.lead<1.02){
+     const dt=o.cue==='tap'?.44:o.cue?.66:f.easy?.86:.75;
+     const length=R(a.velocity*dt),high=o.cue==='tap'?39:o.cue?60:f.easy?59:51;
+     for(let j=1;j<12;j++){
+       const t=j/12,x=R(from+t*length),y=R(207-4*high*t*(1-t));
+       if(x<=a.hero+8||x>w)continue;
+       r(g,'#0e2939',x-1,y-1,4,4);
+       r(g,color,x,y,2,2)
      }
-   };
-   for(const o of cues){
-     const x=R(o.takeoff-a.distance);
-     if(x>w+13)break;
-     const hold=o.cue==='hold',near=x<=a.hero+22;
-     plate(g,x-10,198,21,19,near?(hold?'#8f4223':'#106864'):ink);
-     mark(x,204,hold);
-     r(g,hold?gold:'#77ffe0',x-8,216,17,2)
    }
-   const first=cues[0];
-   if(!first||first.takeoff-pos>1.3*a.velocity)return;
-   const lpad=f.insets?.left||0,safe=w-lpad-(f.insets?.right||0);
-   const y=8+(f.insets?.top||0),x=lpad+Math.max(148,R(safe/2)-48);
-   const hold=first.cue==='hold',color=hold?gold:'#77ffe0';
-   const progress=clamp(1-(first.takeoff-pos)/(a.velocity*.69),0,1);
-   plate(g,x,y,98,25,ink);
-   mark(x+12,y+7,hold);
-   text(g,hold?'ДЕРЖИ':'ТАП',x+43,y+7,color);
-   r(g,'#41606a',x+69,y+5,1,11);
-   if(cues[1]&&cues[1].takeoff-first.takeoff<a.velocity*1.35)mark(x+82,y+7,cues[1].cue==='hold');
-   r(g,'#345464',x+5,y+19,88,3);
-   r(g,color,x+5,y+19,R(progress*88),3)
+   if(q.lead>1.02)return;
+   const left=f.insets?.left||0,safe=w-left-(f.insets?.right||0);
+   const cx=R(left+safe*.54),y=8+(f.insets?.top||0);
+   const width=110, x=cx-width/2;
+   plate(g,x,y,width,25,ink);
+   if(ready)plate(g,x+2,y+2,width-4,21,color);
+   const fg=ready?ink:bonus?gold:frost;
+   if(accepted){
+     l(g,fg,x+9,y+11,x+13,y+15,2);l(g,fg,x+13,y+15,x+19,y+8,2)
+    }else if(!ready){
+     const u=x+14,v=y+10;
+     d(g,fg,u,v,6,6);d(g,ink,u,v,5,5);
+     r(g,fg,u,v-3,1,4);r(g,fg,u,v,3,1)
+   }else{
+     const u=x+14,v=y+6;
+     for(let j=0;j<6;j++)r(g,fg,u-j,v+j,2*j+1,1);
+     r(g,fg,u-2,v+6,5,5)
+   }
+   const label=accepted?'ЕСТЬ':ready?'ПРЫГАЙ':bonus?'БОНУС':'ЖДИ';
+   text(g,label,cx+10,y+(ready?6:4),fg,2);
+   if(!ready){
+     const t=clamp((1.02-q.lead)/(1.02-q.window),0,1);
+     r(g,'#3f5054',x+6,y+20,width-12,2);
+     r(g,gold,x+6,y+20,R((width-12)*t),2)
+   }
+   if(from>a.hero+10)r(g,color,from-6,nearEdge?180:218,13,3);
  }
  function draw(g,w,f){
   const a=f.chase,b=R(a.distance),t=a.age;
@@ -7674,7 +7789,7 @@ const Runner=(()=>{
   bridges(g,w,a,b,t);shadow(g,w,a,t);
   for(const o of a.passedBoughs)obstacle(g,o.x-b,o);
   for(const o of a.obstacles)if(o.x-b<w+60)obstacle(g,o.x-b,o);
-  if(a.rapidAt!=null)jumps(g,a,w,f);
+  jumps(g,a,w,f);
   const x=134+5*Math.sin(t*4),y=190-a.landed*24;
   d(g,'#0c1a21aa',R(x-51),218,43,3);
   // Two small white puffs at ground contact only, clear of the tail.
@@ -7710,12 +7825,12 @@ const Runner=(()=>{
   g.restore();
   if(a.age<2){
    plate(g,R(w/2)-144,57,288,46);text(g,'ОМУЛЬ ВЫШЕЛ НА БЕРЕГ!',w/2,64,gold,2);
-   text(g,'ПРЫГАЙ ЧЕРЕЗ ПНИ И КАМНИ',w/2,88,frost)
+   text(g,'ЖЁЛТЫЙ СИГНАЛ · ОДНО НАЖАТИЕ',w/2,88,frost)
   }else if(a.age<5){plate(g,R(w/2)-81,38,162,20);text(g,'10 М  +1 ОЧКО',w/2,44,gold)}
   else if(a.initial&&pace===1&&a.velocity/a.initial>1.79){
-    plate(g,R(w/2)-116,38,232,21);text(g,'2×  ТАП · НИЗКО   ДЕРЖИ · ВЫСОКО',w/2,45,frost)
+    plate(g,R(w/2)-116,38,232,21);text(g,'ОДИН ПРЫЖОК НА ВСЮ ГРУППУ КАМНЕЙ',w/2,45,frost)
   }
-  else if(a.forks?.some(z=>z.x-b<w+10&&z.x-b>a.hero&&z.x-b-a.hero<a.velocity*1.1)&&a.age<28){plate(g,R(w/2)-104,38,208,21);text(g,'ПРЫГНИ НАВЕРХ ЗА БОНУСОМ',w/2,45,gold)}
+  else if(a.forks?.some(z=>z.x-b<w+10&&z.x-b>a.hero&&z.x-b-a.hero<a.velocity*1.1)&&a.age<28){plate(g,R(w/2)-104,38,208,21);text(g,'ВЕРХНИЙ МОСТ ДАЁТ БОНУС',w/2,45,gold)}
   else if(a.age<(f.easy?14:10)&&a.obstacles.some(o=>o.type===3&&o.x-b>a.hero-30)){
     plate(g,R(w/2)-88,38,176,21);
     text(g,'ПОД ВЕТКОЙ НЕ ПРЫГАЙ',w/2,45,gold)
@@ -8932,9 +9047,9 @@ function show(){
     '<div id="guide"><p class="manual">Когда появится шкала, собери 12 угощений без урона. Магнит и еда ×2 на 8 с.</p>'+
     '<div class="finds"><p><b>Кроны.</b> С пером прыгни дважды вдоль искр у сосны. Перепрыгивай валуны.</p>'+
     '<p><b>Переправа.</b> Перепрыгни по спинам восьми омулей и получи 30 очков. Дальше — Байкал.</p>'+
-    '<p><b>Золотая сова.</b> На середине Ольхона прыгни ей на спину, когда она пикирует. В полёте жми прыжок для взмаха.</p></div>'+
+    '<p><b>Золотая сова.</b> На Ольхоне прыгни рядом с ней. Она тебя подхватит. В полёте жми прыжок для взмаха.</p></div>'+
     '<div class="tactics"><p><b>Аршан.</b> Встань на сковородку. Влево — тормоз. Замани медведя под сосульки.</p>'+
-    '<p><b>Туески.</b> Разбей прыжком. Чай даёт ×2 за еду, гриб уменьшает, пчёлы защищают. Орехи летят в цель при прыжке. Золотая бууза +30.</p>'+
+    '<p><b>Туески.</b> Разбей прыжком. Чай даёт ×2 за еду, гриб уменьшает, пчёлы защищают. Золотая бууза +30.</p>'+
     '<p><b>Доставка.</b> На Ольхоне донеси бухлер до флага. Полный котелок +50, половина +25.</p></div></div>':isHelp===4?
     '<div id="guide"><p class="manual">Станции и причалы сохраняют прогресс</p>'+
     '<div class="finds"><p><b>Кругобайкалка.</b> Дрезина едет сама. Влево — тормоз, вправо — газ.</p>'+
@@ -8953,7 +9068,7 @@ function show(){
     '<p><b>Бревно треснуло?</b> Прыгай за 0,5 с. На прогулке есть 1,2 с.</p>'+
     '<p><b>Штрафы.</b> Падение −5, гибель −10. На прогулке −2 и −5. Штрафы не суммируются.</p>'+
     '<p><b>Ёж.</b> Перепрыгни иглы. Ударь сверху, пока видна стрелка.</p>'+
-    '<p><b>Омуль.</b> С 2× чередуй касания и удержания. Под ветками беги.</p></div></div>':
+    '<p><b>Омуль.</b> Жми один раз на всю группу камней. Высоту подберём сами. Под ветками беги.</p></div></div>':
     won||isBoard?'':
     pause&&gulp?'<p>Омуль догнал «Мир-1».</p>':
     pause&&f.room?.hunt?'<p>«Мир-1» · Время тайника остановлено</p><p>Плыви вверх или вниз. Когда глаз в рамке, '+(touch?'нажми на камеру.':'нажми пробел.')+' Если время выйдет, забег закончится.</p>':
@@ -8961,7 +9076,7 @@ function show(){
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.trip?'<p><b>'+f.trip.name+'</b></p><p>'+f.trip.tip+'</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
-    pause&&f.chase?'<p>С 2× прыгай у стрелок. Одна — короткое нажатие, две — удержание. Под ветками пробегай. Каждые 10 м дают очко.</p>':
+    pause&&f.chase?'<p>Когда загорится «Прыгай», нажми один раз. Герой перепрыгнет всю группу. Под ветками беги. Верхний мост даёт бонус, по нижнему можно просто пробежать.</p>':
     pause?'<p>'+manual+'</p><p><b>'+stages[f.stage]+'.</b> '+hints[f.stage]+'</p>':
     (f.lastPenalty?'<p class="deduction">−'+f.lastPenalty+' за потерю последнего сердца</p>':'')+
     '<p>'+(f.stage===BOSS?'Начни бой с полными сердцами.':f.stage===1?'Продолжи с последнего буя.':f.stage===RAIL?'Продолжи со станции.':f.stage===RIVER?'Продолжи с причала.':'Продолжи с последнего привала.')+' '+hints[f.stage]+'</p>';
@@ -9396,7 +9511,10 @@ window.visualViewport?.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('scroll',resize);
 if(window.ResizeObserver)new ResizeObserver(resize).observe($('safe'));
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('#cardPreview'))e.preventDefault()});
+let jumpCue=false;
 function paint(){
+  const cue=!!(f.mode==='playing'&&f.chase?.prompt?.go&&!f.chase.queued&&!f.chase.hit);
+  if(cue!==jumpCue){jumpCue=cue;$('jump').classList.toggle('jump-cue',cue)}
   if(f.room?.water)cameraButton();
   if(f.mode==='title')Draw.title(ctx,view.width,270,motion.matches?0:clock,party);
   else if(f.mode==='swallowed')rect(ctx,'#020a15',0,0,view.width,270);
