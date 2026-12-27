@@ -3013,7 +3013,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=24;
+const RULES_VERSION=25;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -3813,6 +3813,10 @@ const Outings=(()=>{
       }
     }else{
       if(g.version>=24&&r.kind==='fish')for(const pad of r.pads)if(pad.phase)swimPad(pad,pad.x-r.x,dt,g.easy);
+      if(g.version>=25&&r.kind==='fish'&&r.result==='won'){
+        if(r.fade>=dive.takeoff&&r.fade-dt<dive.takeoff)sound('jump');
+        if(r.fade>=dive.splash&&r.fade-dt<dive.splash)sound('splash')
+      }
       r.fade+=dt;
       if(r.fade<exitLength(r,g.version))return;
       g.trip=null;
@@ -3822,13 +3826,16 @@ const Outings=(()=>{
       }else{
         p.safe=1.65;
         if(!r.water){p.vy=0;p.held=k.up;p.cut=false}
-        if(r.kind==='tree'){p.x=3522;p.y=155;p.floor=true}
+        if(r.kind==='tree'){
+          p.x=3522;p.y=155;p.floor=true;
+          if(g.version>=25){p.ride=null;g.cam=p.x-g.width*.31}
+        }
         if(r.kind==='pan'){
           const through=g.version>=23&&r.result==='won';
           p.x=through?3824:3567;p.y=through?203:171;p.floor=true;
           if(through){g.cam=p.x-g.width*.31;p.ride=null}
         }
-        if(r.kind==='owl'){p.vy=-165;p.floor=false}
+        if(r.kind==='owl'){p.vy=g.version>=25?145:-165;p.floor=false}
         if(g.version>=23){
           g.arrival={kind:r.kind,age:0,win:r.result==='won'};
           p.vx=0;p.face=1;
@@ -3842,7 +3849,8 @@ const Outings=(()=>{
     if(v<23)return r.result==='crash'?1.42:.78;
     return r.result==='won'?2:r.result==='crash'?1.78:1.26
   }
-  return {setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength}
+  const dive={edge:64,takeoff:.44,splash:1.13};
+  return {setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength,dive}
 })();
 
 ;
@@ -3852,6 +3860,12 @@ const Crossings=(()=>{
   const grade=x=>188+sin(x/313)*9+sin(x/119)*5;
   const stream=x=>145+sin(x/298)*12+sin(x/148)*5;
   const height=(x,b)=>grade(x)-(b?min(54,(b.end-x)*.31):0);
+  function boost(x,v){
+    const from=v>=25?3950:5010;
+    const ramp=clamp((x-from)/(10030-from),0,1);
+    const surge=[5680,7220,8870,9800].reduce((z,p)=>z+max(0,1-abs(x-p)/412),0);
+    return 109*ramp+surge*(15+18*ramp)
+  }
   function setup(g){
     const rail=g.stage===RAIL;
     const a=g.ride={rail,obstacles:[],forks:[],gaps:[],tunnels:[],food:[],splash:0};
@@ -3911,8 +3925,18 @@ const Crossings=(()=>{
         else if(lane<=0||![3870,8500].includes(x))drops(x-50,3,50,[3870,8500].includes(x)?0:lane<5?47:-47)
       }
       for(const [x,w] of [[2540,60],[4440,72],[6080,75],[9010,96]]){
-        a.gaps.push({x,end:x+w-(g.easy?12:0)});
-        drops(x-30,5,(w+60)/4,0,45)
+        const b={x,end:x+w-(g.easy?12:0)};
+        if(g.version>=25){
+          // The landing raft waits at an independent point in the river.
+          // Place the marked takeoff one ballistic flight away at this stretch's current.
+          const speed=(135+min(43,x/182)+boost(x,g.version))*(g.easy?.82:1);
+          const range=speed*(g.easy?.84:.79);
+          b.lane=[-32,34,-35,32][a.gaps.length];
+          b.dock=max(b.end+20,x+Math.round(.73*range));
+          b.launch=Math.round(b.dock-range);
+          drops(b.launch,5,range/4,b.lane,45)
+        }else drops(x-30,5,(w+60)/4,0,45);
+        a.gaps.push(b)
       }
       for(const x of [210,669,1470,2750,3460,5070,6650,8170,9980])drops(x,3,42);
     }
@@ -3923,6 +3947,10 @@ const Crossings=(()=>{
     Object.assign(p,{lane:0,turn:0,force:0,lift:0,track:null,floor:true,coyote:.08,held:false});
     Object.assign(a,{wait:2.2,exit:0,lesson:null,flash:0,splash:0,rawSpeed:0,air:null,warning:null,noise:0});
     for(const o of a.obstacles){o.hit=false;o.travel=0;if(a.rail)o.x=o.home}
+    if(g.version>=25&&!a.rail){
+      a.sink=0;a.settle=null;
+      for(const b of a.gaps)Object.assign(b,{passed:b.dock<p.x,from:null})
+    }
     if(a.falls)for(const o of a.falls)Object.assign(o,{age:0,hit:false,landed:false,broken:false});
     if(g.version>=24)Object.assign(a,{landed:false,rapid:false,over:false,flowBoost:0,foamTravel:0});
     if(g.check>0){g.toast='С привала · приготовься';g.toastTime=1.5}
@@ -3931,6 +3959,11 @@ const Crossings=(()=>{
     const a=g.ride,p=g.player,rail=a.rail,x=p.x;
     const scale=g.easy?.82:1;
     p.safe=max(0,p.safe-dt);a.flash=max(0,a.flash-dt);a.splash=max(0,a.splash-dt);
+    if(a.sink>0){
+      a.sink=max(0,a.sink-dt);
+      if(!a.sink)hurt(-1,true);
+      return false
+    }
     if(a.wait>0){a.wait=max(0,a.wait-dt);p.held=!!k.up;return false}
     if(a.exit){
       a.exit+=dt;
@@ -3941,12 +3974,10 @@ const Crossings=(()=>{
     }
     const rapids=!rail&&g.version>=24;
     if(rapids){
-      const ramp=clamp((x-5010)/5020,0,1);
-      const surge=[5680,7220,8870,9800].reduce((v,z)=>v+max(0,1-abs(x-z)/412),0);
-      a.flowBoost=109*ramp+surge*(15+18*ramp);
+      a.flowBoost=boost(x,g.version);
       a.foamTravel+=dt*(56+a.flowBoost*.55)
     }
-    const swift=!rail&&x>(rapids?5020:8200);
+    const swift=!rail&&x>(g.version>=25?3960:rapids?5020:8200);
     const pace=(rail?149+34*x/g.end:135+min(43,x/182)+(rapids?a.flowBoost:swift?38+max(0,(x-9150)*.05):0))*scale;
     const throttle=rail?(k.left?-46:k.right?44:0):0;
     const target=max(116,pace+throttle);
@@ -3970,7 +4001,7 @@ const Crossings=(()=>{
     const ahead=a.gaps.find(b=>b.end>=u);
     const gap=ahead&&u>=ahead.x;
     const lessons=rail?[[1430,'Перепрыгни камень'],[2130,'Прыжком на верхний путь'],[2950,'Разрыв рельсов · прыгай'],[3720,'Встречная вагонетка'],...(a.falls?[]:[[4820,'Смотри вверх · камнепад']])]:
-      [[1120,'Обойди камень сверху или снизу'],[1860,'Бревно · перепрыгни'],[2540,'С края прыгай на второй плот'],[3060,'Обойди водоворот']];
+      [[1120,'Обойди камень сверху или снизу'],[1860,'Бревно · перепрыгни'],[2540,g.version>=25?'Сверься с плотом · прыгай у стрелки':'С края прыгай на второй плот'],[3060,'Обойди водоворот']];
     const lesson=lessons.find(([pos])=>pos>u+15&&pos-u<min(480,max(280,p.vx*2.35)));
     a.warning=lesson?lesson[1]:null;
     if(rail){
@@ -4019,6 +4050,37 @@ const Crossings=(()=>{
       p.turn=toward(p.turn,dir*(147+handling*44)+drag,dt*(870+handling*465));
       p.lane=clamp(p.lane+p.turn*dt,-57,57);
 
+      if(g.version>=25){
+        if(a.settle&&(a.settle.time-=dt)<=0)a.settle=null;
+        if(!a.air&&ahead&&ahead.x-u<max(246,p.vx*1.48)&&ahead.x-u>0)
+          a.warning=ahead.lane<0?'Плот выше · прыгай у стрелки':'Плот ниже · прыгай у стрелки';
+        const miss=()=>{
+          p.y=stream(u)+p.lane;p.floor=false;
+          a.sink=.48;a.flash=.3;a.splash=.5;a.warning='Мимо плота!';
+          sound('splash');burst(u,p.y,'bubble',16);
+          return false
+        };
+        // Neither the raft left on the lip nor the landing raft follows the jumper.
+        if(!a.air&&ahead&&ahead.x-u<=28&&!p.floor&&ahead.from==null)ahead.from=p.lane;
+        if(!a.air&&gap){
+          a.air=ahead;a.warning=null;sound('wash');
+          if(ahead.from==null)ahead.from=p.lane;
+          if(p.floor||p.lift<=1)return miss()
+        }
+        if(!p.floor&&p.lift<=0){
+          if(a.air){
+            const b=a.air,dx=b.dock-u,dy=b.lane-p.lane;
+            if(u<b.end||abs(dx)>(g.easy?31:26)||abs(dy)>(g.easy?23:16))return miss();
+            b.passed=true;
+            a.settle={dx,dy,time:.19};
+            a.air=null;a.splash=.52;sound('fishPoint')
+          }else{
+            if(ahead)ahead.from=null;
+            a.splash=.33;sound('land')
+          }
+          p.floor=true;p.force=p.lift=0
+        }
+      }else{
       if(!p.floor&&p.lift<=0){
         p.floor=true;p.lift=p.force=0;a.splash=.33;sound('land')
       }
@@ -4028,6 +4090,7 @@ const Crossings=(()=>{
       }
       if(gap&&prev>=0&&!a.air){a.air=ahead;a.air.lane=p.lane;sound('wash')}
       if(a.air&&p.floor&&u>=a.air.end){a.air=null;a.splash=.52;sound('fishPoint')}
+      }
       p.y=stream(u)+p.lane-p.lift;
       if(swift&&!a.rapid){a.rapid=true;sound('wash');tell('Быстрина · держись!',1.25)}
       if(u>10040&&!a.over){a.over=true;sound('wash')}
@@ -4146,7 +4209,9 @@ function adventure(sound=()=>{},customOrder=null){
   }
   function zone(stage){
     g.fromFalls=g.version>=24&&stage===BOSS&&g.stage===RIVER&&!!g.ride?.exit;
-    g.boss=null;g.stage=stage;g.level=route.indexOf(stage)+1;g.death=0;g.shake=0;g.age=0;g.mode='playing';g.hearts=g.maxHearts;g.fx=[];g.bullets=[];g.creatures=[];g.loot=[];g.toastTime=0;
+    // A new route or a retry restores health. Ordinary stage changes carry it over.
+    if(g.version<25)g.hearts=g.maxHearts;
+    g.boss=null;g.stage=stage;g.level=route.indexOf(stage)+1;g.death=0;g.shake=0;g.age=0;g.mode='playing';g.fx=[];g.bullets=[];g.creatures=[];g.loot=[];g.toastTime=0;
     g.rewardNote=null;g.pendingNotes=[];g.arrival=g.depart=null;
     Routes.init(g,stage);
     Trails.setup(g);Outings.setup(g);
@@ -4164,17 +4229,19 @@ function adventure(sound=()=>{},customOrder=null){
     g.mirLost=g.version>=20&&mirLost;
     Object.assign(g,{rooms:0,courier:false,deliveries:0,doubles:0,wingMeals:0,chasePrize:0,roomTicks:0,extras:0,returns:0,deaths:0,buuzaTotal:0,hedgehogHit:false,omulSeen:false,photo:false});
     Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
+    g.hearts=g.maxHearts;
     g.time=0;g.penalty=0;g.lastPenalty=0;g.penaltyUntil=0;g.score=0;g.golomyankas=0;g.buuzy=0;g.chebureki=0;g.meat=0;g.cones=0;g.chest=0;g.bonus=0;g.best=0;g.squirrels=0;g.owls=0;g.extraHealth=0;zone(route[0])}
   function resume(){
     if(g.mode==='lost'){
       g.room=null;
+      g.hearts=g.maxHearts;
       if(g.stage===BOSS)zone(BOSS);
       else {
         if(g.grizzly?.life&&g.grizzly.active){
           const a=g.grizzly;Object.assign(a,{x:a.home,lift:0,cool:.65,guard:0,pose:'idle',active:false,life:g.easy?2:3});
           g.traps=g.traps.filter(o=>!o.arena)
         }
-        spawn(g.stops[g.check]);g.hearts=g.maxHearts;g.player.safe=2;g.death=0;g.mode='playing';
+        spawn(g.stops[g.check]);g.player.safe=2;g.death=0;g.mode='playing';
         g.creatures.forEach(a=>{if(g.stage===1){a.x=a.home;a.y=a.base;a.cool=1;a.attack=0;a.wind=0}})
       }
     }else if(g.mode==='paused')g.mode='playing'
@@ -4718,7 +4785,11 @@ function adventure(sound=()=>{},customOrder=null){
     }
     if(g.arrival&&g.mode==='playing'){
       g.roomTicks++;g.arrival.age+=dt;
-      if(g.arrival.age>=.9)g.arrival=null;
+      const a=g.arrival;
+      if(g.version>=25&&!a.landed&&a.age>=.68&&(a.kind==='tree'||a.kind==='room'&&g.stage===0)){
+        a.landed=true;sound(a.kind==='tree'?'land':'splash')
+      }
+      if(a.age>=.9)g.arrival=null;
       return
     }
     if(g.trip&&g.mode==='playing'){
@@ -5367,10 +5438,14 @@ const Draw=(()=>{
       }
     }
     for(const a of f.traps)if(a.x>=offset-20&&a.x<=offset+w+20)Wild.ice(g,a,a.x-offset,t);
-    if(stage===1&&f.end-offset<w+108){
-      const x=f.end-offset-57;
-      for(let j=0;j<8;j++)rect(g,'#c9ffed1b',x-25+4*j,0,49-4*j,240);
+    if(stage===1&&f.end-offset<w+68){
+      // The exit fills the right edge even as the camera eases to a stop.
+      const edge=clamp(w+68-f.end+offset,0,68)/68;
+      const x=w-16;
+      g.save();g.globalAlpha=edge;
+      for(let j=0;j<9;j++)rect(g,'#c9ffed1b',w-34+4*j,0,34-4*j,270);
       for(let i=0;i<4;i++){const y=R(87+i*34+sin(t*3)*3);line(g,ivory,x,y-5,x+6,y,3);line(g,ivory,x,y+5,x+6,y,3)}
+      g.restore()
     }
     for(const a of f.loot)if(!a.taken&&a.x>offset-12&&a.x<w+offset+12){
       const y=a.y+sin(t*3+a.x*.03)*2;
@@ -5447,16 +5522,16 @@ const Draw=(()=>{
 
     }
     for(const a of f.fx)if(a.type==='trophy')Actors.trophy(g,R(a.x)-offset,R(a.y),a.item,a.giant,a.left);
-    if(f.version>=22)Outdoor.aura(g,f,R(p.x)-offset,R(p.y),t);
+    if(f.version>=22&&!f.arrival)Outdoor.aura(g,f,R(p.x)-offset,R(p.y),t);
     const pose=water?'swim':!p.floor?(p.vy<0?'jump':'fall'):abs(p.vx)>8?'run':'idle';
-    if(f.shield>0&&(f.shield>1||F(t*9)%2)){
+    if(!f.arrival&&f.shield>0&&(f.shield>1||F(t*9)%2)){
       disk(g,'#8dfbea35',p.x-offset,p.y-14,21);
       for(let j=0;j<24;j++){
         const a=t*3+j*.262;
         rect(g,j%3===0?ivory:'#78ffdf',p.x-offset+cos(a)*21,p.y-14+sin(a)*21,2,2)
       }
     }
-    if(p.safe>0&&F(t*12)%2)g.globalAlpha=.48;
+    if(!f.arrival&&p.safe>0&&F(t*12)%2)g.globalAlpha=.48;
     if(f.mode==='falling'||f.mode==='lost'){
       if(f.death<1.38){
         g.globalAlpha=clamp((1.36-f.death)*3,0,1);
@@ -5681,6 +5756,33 @@ const Outdoor=(()=>{
      for(let i=0;i<3;i++)if((F(j/4)+i)%2===0)r(c,cream,x+j,v+4*i,1,4)
    }
  }
+ // The far shore ends just past the flag. Keep the whole dive in the same camera.
+ function plunge(c,x,y,age,t){
+   const {edge,takeoff,splash}=Outings.dive;
+   const a=clamp((age-takeoff)/(splash-takeoff),0,1);
+   const wet=max(0,age-splash),rim=x+edge-6,hit=rim+91;
+   if(age<takeoff){
+     Actors.hero(c,x+R((edge-6)*age/takeoff),y,1,t,'run');return
+   }
+   const u=R(rim+91*a+min(34,wet*67)),v=R(y+(217-y)*a-205*a*(1-a)+wet*123);
+   c.save();c.globalAlpha=max(0,1-wet*3);c.translate(u,v-12);
+   c.rotate(max(0,(a-.46)*2.6));Actors.hero(c,0,12,1,t,a<.48?'jump':'fall');c.restore();
+   if(!wet)return;
+   const k=min(1,wet/.62);
+   for(const s of [-1,1]){
+     for(let i=0;i<17;i++){
+       const q=min(1,k*(1+i%4*.11));
+       if(q>=1)continue;
+       const xx=hit+s*(4+q*(14+i*2.35)),yy=207-q*(1-q)*(58+(i*29)%109);
+       d(c,i%3?cream:'#7eeadf',xx,yy,1+(i%3),R(1+3*(1-q)))
+     }
+     if(k<1)r(c,'#eeffda',hit+s*46*k-11,207+sin(t*8)*2,22,2);
+     for(let i=0;i<11;i++){
+       const z=(wet*82+i*13)%43;
+       d(c,i%3?'#acfff2':'#eefcff',hit+s*(3+i%5*3)+sin(i+z*.12)*3,209+z,1+i%2)
+     }
+   }
+ }
  function ride(c,w,g){
    const q=g.trip,k=q.kind,lead=q.intro||0,t=q.age-lead,off=R(q.x-w*.27);
    const owl=k==='owl',pan=k==='pan',fish=k==='fish',tree=k==='tree';
@@ -5688,11 +5790,11 @@ const Outdoor=(()=>{
    const enter=min(1,max(0,(lead-.31)/1.45)),z=enter*enter*(3-2*enter);
    // The camera brakes at the finish. Actors continue along their own paths.
    const run=R((w*.73+59)*(.64*leave+.36*leave*leave));
-   const x=R(q.x)-off+run-R(z*(w*.27+40));
+   const x=R(q.x)-off+run-(tree?0:R(z*(w*.27+40)));
    let y=R(q.y);
    if(pan&&(enter||leave))y=Outings.slope(x+off)-R(68*max(0,(54-x-off)/(w*.27+40)));
    if(owl)y+=R(z*84-37*sin(z*PI)+leave*(105-y)-16*sin(leave*PI));
-   if(tree)y+=R(88*z-86*sin(PI*z));
+   if(tree)y+=R(108*z-104*sin(PI*z));
    if(q.water)y+=R(sin(leave*PI*2)*16-z*52);
    if(g.version>=23&&q.result==='fall'&&!fish)y+=R(330*q.fade*q.fade);
    if(q.water){
@@ -5777,7 +5879,7 @@ const Outdoor=(()=>{
        const first=q.pads[0],last=q.pads[q.pads.length-1];
        const lip=first.x+R(first.w/2),start=last.x-R(last.w/2);
        if(lip-off>=-8)Forest.ground(c,lip-424-off,first.y,424,270-first.y);
-       if(start-off<w+8)Forest.ground(c,start-off,last.y,822,270-last.y)
+       if(start-off<w+8)Forest.ground(c,start-off,last.y,q.end+Outings.dive.edge-start,270-last.y)
      }
      if(q.end-off<w){
        const last=q.pads[q.pads.length-1],finish=q.end-off;
@@ -5859,6 +5961,8 @@ const Outdoor=(()=>{
      }
    }else if(owl){
      Actors.owl(c,x,y+15,1,t,false,true,2);Actors.hero(c,x,y-13,1,t,'jump')
+   }else if(fish&&win){
+     plunge(c,q.end-off,y,q.fade,t)
    }else if(fish&&q.result==='fall'){
      for(let j=0;j<13;j++)d(c,cream,x+sin(7*j)*q.fade*76,210-sin(q.fade*4)*abs(cos(j))*30,2)
    }else Actors.hero(c,x,y,q.vx<0&&!win?-1:1,t,q.water?'swim':tree&&enter>0?'jump':win||enter>0?'run':q.floor?(abs(q.vx)>6?'run':'idle'):q.vy<0?'jump':'fall');
@@ -5878,6 +5982,37 @@ const Outdoor=(()=>{
  }
  function arrive(c,x,y,g){
    const a=g.arrival,t=min(1,a.age/.9),pan=a.kind==='pan'&&a.win;
+   if(a.kind==='room'){
+     const swim=g.stage===1,falls=g.stage===0;
+     const bx=x+g.entry.x-R(g.player.x),by=g.entry.y;
+     const k=clamp((t-.18)/.57,0,1),u=R(bx+(x-bx)*k);
+     const v=R(by+(y-by)*k-(swim?0:10*sin(k*PI)));
+     c.save();c.globalAlpha=clamp(4*t,0,1);
+     Actors.hero(c,u,v,g.player.face,g.time+t,swim?'swim':k<1?'jump':'idle',.7+.3*k);
+     if(falls){
+       c.globalAlpha=1-k;
+       for(let j=0;j<20;j++){
+         const xx=bx+j*2-19;
+         r(c,'#50ece688',xx,by-38,2,38);
+         r(c,'#e0fffc',xx,by-38+(j*13+t*75)%32,1,6)
+       }
+     }
+     c.restore();
+     if(falls||swim)for(let j=0;j<22;j++){
+       const z=clamp((t-.16)*1.3,0,1);
+       d(c,j%2?'#b6faff':'#f1ffff',bx+sin(7*j)*(9+z*28),by-(swim?58*z:4*z*(1-z)*(7+j%15)),j%2+1)
+     }
+     return
+   }
+   if(a.kind==='tree'||a.kind==='owl'){
+     const k=clamp((t-.14)/.62,0,1),h=R(-18+(y+18)*k*k);
+     const settle=clamp((t-.76)/.24,0,1);
+     Actors.hero(c,x,h,1,g.time+t,k<1||a.kind==='owl'?'fall':'idle');
+     if(k<1)for(let i=0;i<5;i++)r(c,'#ffec9ba8',x+sin(i*4)*14,h-34-i*6,1,4+i);
+     else if(a.kind==='tree'&&settle<1)for(let i=-6;i<=6;i++)
+       d(c,i%2?gold:cream,x+i*(1+4*settle),h-4*settle*(1-settle)*(5+abs(i)),1);
+     return
+   }
    const u=R(x-(x+36)*(1-t)**2);
    if(pan){
      const v=y-R(36*(1-t));
@@ -5886,7 +6021,7 @@ const Outdoor=(()=>{
      Actors.hero(c,u,v-R(21*sin(PI*t)),1,t,t<.75?'jump':'idle')
    }else{
      const swim=g.stage===1;
-     const h=swim?0:a.kind==='owl'||a.kind==='tree'?130:22;
+     const h=swim?0:22;
      Actors.hero(c,u,y-R(h*(1-t*t)),1,g.time+t,swim?'swim':h>30?'fall':'jump')
    }
  }
@@ -6317,6 +6452,81 @@ const CrossingArt=(()=>{
      r(c,i%3?'#84f7d8':'#faffee',x-z-6,y+(i%2?1:-1)*size*(7+z*.26)+sin(i*15+t*8)*3,1+i%6,1+i%2)
    }
  }
+ const snags=new Map();
+ function treeLine(i){
+   return R((i-78)*.105+2.3*sin(i*.046)+1.2*sin(i*.106))
+ }
+ function snag(x){
+   // Full-width falls are whole pines, from a torn root ball to a tapered crown.
+   const c=surface(128,216),rng=seed(x+193),dir=x===7440?-1:1;
+   const limb=(u,v,a,b,n)=>{
+     l(c,'#131f27',u-1,v-1,a-1,b-1,n+2);
+     l(c,'#683733',u,v,a,b,n);l(c,'#bf7648',u,v,a,b)
+   };
+   const leaves=(u,v,size,warm)=>{
+     const col=warm?['#253e32','#526837','#89a440','#cad559']:['#0b2932','#0c4c48','#23725c','#6c9e64'];
+     for(let j=0;j<size;j++){
+       const z=R(u+rng(13)-6),h=R(v+rng(11)-5);
+       d(c,col[0],z,h,4,3);
+       r(c,col[1],z-3,h-2,6,3);r(c,col[2],z-3,h-2,4,1);r(c,col[3],z-2,h-3,2)
+     }
+   };
+   for(let i=11;i<170;i+=11+F(rng(9))){
+     const u=64+treeLine(i),v=108+dir*(i-86);
+     r(c,'#061b3166',u-5,v,21,5);
+     for(const side of [-1,1]){
+       if(i<104&&rng()<.35)continue;
+       const n=R(i<86?rng(16)+10:rng(22)+13-(i-96)*.13);
+       const a=u+side*n,b=v+dir*R(rng(17)+4);
+       limb(u,v,a,b,i>110?2:3);
+       limb(a-side*5,b-3*dir,a+side*7,b+dir*R(rng(12)+4),1);
+       if(i>=108||rng()<.29){
+         for(let j=0;j<3;j++)leaves(a-j*side*6,b-4*j*dir,7,i%3===0);
+       }else{
+         limb(a-side*9,b-5*dir,a+2*side,b-8*dir,1);
+         r(c,'#e19758',a,b,2,2)
+       }
+     }
+   }
+   for(let i=0;i<177;i++){
+     const u=64+treeLine(i),v=108+dir*(i-86),w=R(11-i*.05+sin(i*.33)*.65);
+     r(c,'#0b2433',u-w-1,v,w*2+4,1);
+     r(c,'#472937',u-w,v,2*w+1);
+     r(c,'#804032',u-w,v,R(w*1.51));
+     r(c,'#b96035',u-w+1,v,w);
+     r(c,'#e8974b',u-w+1,v,1+rng(2));
+     if(i%18<12)r(c,'#faca71',u-w+1,v,1);
+     r(c,'#5b3032',u+sin(i*.13)*2,v,1+rng(2));
+     if(i%13<10)r(c,'#a45234',u+w*.45,v,1)
+   }
+   for(let i=0;i<8;i++){
+     const v=R(24+i*17+rng(7)),u=64+treeLine(v);
+     r(c,'#6f3a2f',u-4,108+dir*(v-86),6,4);
+     r(c,'#351f29',u-3,109+dir*(v-86),4,2);
+     if(i%3===0)leaves(u+1,108+dir*(v-86),5,true)
+   }
+   const root=108-dir*84;
+   for(let j=0;j<9;j++){
+     const side=j%2?1:-1,z=R(rng(27)+11)*side;
+     limb(58,root+dir*11,58+z,root+dir*(j-9),4);
+     limb(58+z,root+dir*(j-9),58+z+9*side,root+dir*(j-7),2)
+   }
+   for(let j=0;j<8;j++)leaves(58+rng(43)-22,root+dir*(rng(16)-7),6,j%3===1);
+   leaves(64+treeLine(168),108+dir*84,13,false);
+   return c.canvas
+ }
+ function fallenPine(c,x,y,o,t){
+   if(!snags.has(o.x))snags.set(o.x,snag(o.x));
+   const dir=o.x===7440?-1:1;
+   for(let i=13;i<=158;i+=3){
+     const u=x+treeLine(i),v=y+dir*(i-86);
+     r(c,'#17364892',u-10,v,29+R(sin(i)*5),4);
+     r(c,'#94ecda9c',u-13+i*.04,v,10,3);
+     if(i%9!==1)r(c,foam,u-14+i*.04+sin(i+t*6)*2,v,4,2);
+     if(i%4===0)r(c,'#bdfadead',u+10+(i*3+t*36)%24,v,7,1)
+   }
+   c.drawImage(snags.get(o.x),x-64,y-108)
+ }
  function current(c,w,g,t,off){
    const a=g.ride,p=g.player,X=R(p.x)-off;
    const flow=Crossings.stream;
@@ -6340,16 +6550,24 @@ const CrossingArt=(()=>{
        r(c,foam,v+edge-3,y,6,2);
        r(c,'#74c7bf',u+(t*67+i*11)%(v-u),y,6,1)
      }
-     if(u>X-4){
-       for(let j=0;j<10;j++)l(c,gold,u-29,flow(b.x)-63+j*14,u-24,flow(b.x)-56+j*14,3);
-       arrow(c,u-32,flow(b.x)+p.lane-15)
+     if(!b.passed){
+       const ax=b.dock-off,ay=R(flow(b.dock)+b.lane);
+       if(u>X&&!a.air){
+         const start=b.launch-off,sy=R(flow(b.launch)+b.lane);
+         for(let j=-2;j<=2;j++)l(c,gold,start-4,sy+j*9,start+1,sy+j*9-5,2);
+         arrow(c,start,sy-31+R(2*sin(t*7)));
+         for(let j=1;j<=6;j++){
+           const v=j/7;
+           r(c,'#fff0afbd',start+v*(ax-start),sy+v*(ay-sy),3,1)
+         }
+       }
+       raft(c,ax,ay,t);
+       for(const side of [-1,1]){
+         r(c,gold,ax-12,ay+side*14+1,24,2);
+         r(c,sun,ax-10,ay+side*14,20)
+       }
      }
-     // The replacement raft tracks the current until the crossing is complete.
-     if(u>X-1||a.air===b){
-       const ax=a.air===b?max(X,v+23):v+23;
-       raft(c,ax,flow(ax+off)+p.lane,t)
-     }
-     if(a.air===b)raft(c,u-28,flow(b.x)+b.lane,t)
+     if(b.from!=null)raft(c,u-28,flow(b.x-28)+b.from,t)
    }
    for(const o of a.obstacles){
      const x=o.x-off,y=R(flow(o.x)+o.lane);
@@ -6366,7 +6584,12 @@ const CrossingArt=(()=>{
        wake(c,x+3,y,t,1.3);d(c,'#164f5a',x,y+2,20,13);
        stones(c,x,y+10,true);r(c,foam,x-10,y+9,17,2);r(c,foam,x+13,y+4,6,2)
      }else{
-       const len=o.type==='trunk'?40:79;
+       if(o.type==='log'){
+         fallenPine(c,x,y,o,t);
+         if(x>X+16)arrow(c,x-26,y+p.lane-9+R(2*sin(t*7)));
+         continue
+       }
+       const len=40;
        for(let j=-len;j<=len;j++){
          const z=R(sin(j*.09)*3+j*.08);
          r(c,'#1c2531',x-9+z,y+j,19,2);r(c,'#743932',x-7+z,y+j,15,2);
@@ -6375,7 +6598,7 @@ const CrossingArt=(()=>{
          if(j%28===0)l(c,'#51282a',x+4+z,y+j,x+14,y+j-7,4)
        }
        for(const s of [-1,1]){d(c,ink,x+5*s,y+len*s,9,5);d(c,'#ffc576',x+5*s,y+len*s,7,4)}
-       if(o.type==='log'&&x>X+16)arrow(c,x-23,y+p.lane-9+R(2*sin(t*7)))
+
      }
    }
    const edge=10400-off;
@@ -6385,11 +6608,13 @@ const CrossingArt=(()=>{
        r(c,i%3?'#b8ffe6':foam,edge+sin(i+t*7)*4,y,23+sin(i*3+t*6)*9,2)
      }
    }
-   const y=R(p.y),flying=a.air||!p.floor&&a.gaps.some(b=>b.x>=p.x&&b.x-p.x<76);
-   if(!a.air){
-     if(p.floor||flying)wake(c,X-13,y+(flying?p.lift:0),t,1.3);
+   const y=R(p.y),next=a.gaps.find(b=>b.x>=p.x),flying=!p.floor&&next&&next.x-p.x<max(100,p.vx*.8);
+   if(!a.air&&next?.from==null){
+     const k=a.settle?a.settle.time/.19:0,dx=k?a.settle.dx*k:0,dy=k?a.settle.dy*k:0;
+     const ry=flying||k?flow(p.x+dx)+p.lane+dy:y;
+     if(p.floor||flying)wake(c,X+dx-13,ry,t,1.3);
      else d(c,'#07476291',X,y+p.lift,28,8);
-     raft(c,X,y+(flying?p.lift:0),t)
+     raft(c,X+dx,ry,t)
    }
 
    if(a.splash>0||a.rapid)for(let i=0;i<16;i++){
@@ -6569,7 +6794,11 @@ const CrossingArt=(()=>{
        if(p.floor)for(let j=0;j<6;j++)r(c,j%2?gold:sun,x-14-(t*88+j*3)%19,y+10-sin(t*7+j)*4,2,1);
        cart(c,x,R(feet)+13,false,t)
      }
-     Actors.hero(c,x-(rail?3:0),R(feet),1,t,p.floor?'idle':p.force>0?'jump':'fall');
+     if(a.sink){
+       const k=1-a.sink/.48;
+       c.globalAlpha=1-k;Actors.hero(c,x,R(feet+k*33),1,t,'scared');c.globalAlpha=1;
+       for(let i=0;i<24;i++)d(c,i%2?foam:teal,x+sin(7*i)*k*43,feet-4*k*(1-k)*(7+i),2)
+     }else Actors.hero(c,x-(rail?3:0),R(feet),1,t,p.floor?'idle':p.force>0?'jump':'fall');
    }
    c.restore();
    if(a.wait>.1){
@@ -7032,7 +7261,9 @@ const TrailArt=(()=>{
  }
  const jewels={};
  function room(c,w,f){
-   const a=f.room,t=a.age,cam=clamp(a.x-R(w*.36),0,max(0,a.end-w)),b=R(cam),x=R(a.x)-b-R(max(0,(a.intro||0)-.46)*75),y=R(a.y);
+   const a=f.room,t=a.age,cam=clamp(a.x-R(w*.36),0,max(0,a.end-w)),b=R(cam);
+   const emerge=a.spiked?clamp(((a.intro||0)-.38)/1.04,0,1):0;
+   const x=R(a.x)-b-(a.spiked?0:R(max(0,(a.intro||0)-.46)*75)),y=R(a.y);
    const jewel=a.water?'sample':'sun';
    if(!jewels[jewel]){
      const tile=Forest.surface(29,29);
@@ -7097,7 +7328,17 @@ const TrailArt=(()=>{
        if(sin(i+t*2)>.4)spark(c,u,v,1,mint)
      }
      for(const [x0,y0,len] of a.perches)if(x0+len>b&&x0<b+w)c.drawImage(layer.step.canvas,x0-b,y0);
-     for(let u=-(b%156);u<w;u+=156)c.drawImage(layer.floor.canvas,u,212)
+     for(let u=-(b%156);u<w;u+=156)c.drawImage(layer.floor.canvas,u,212);
+     if(a.spiked&&b<83){
+       const u=46-b,clock=t-(a.intro||0);
+       glow(c,u,166,49,'#49cfe6');
+       for(let j=-19;j<=19;j++){
+         const v=mod(17*j+clock*120,159);
+         r(c,abs(j)>15?'#58e2fdab':'#38acce6e',u+j,41,1,171);
+         r(c,'#cbfffabc',u+j,42+v,1,6+abs(j)%6);
+         d(c,j%2?'#9cf4ea':'#e7fffb',u+j*1.3,211+sin(j*3+clock*8)*2,2,2)
+       }
+     }
    }
    for(const it of a.items)if(!it.taken&&it.x>=b-8&&it.x<=b+w+8){
      const u=R(it.x-b),v=R(it.y+2*sin(t*3+it.x));
@@ -7114,7 +7355,8 @@ const TrailArt=(()=>{
    }else{
      c.save();
      if(a.spiked&&a.safe>0&&F(t*12)%2)c.globalAlpha=.48;
-     Actors.hero(c,x,y,a.face,t,a.floor?(abs(a.vx)>6?'run':'idle'):a.vy<0?'jump':'fall');
+     if(emerge)c.globalAlpha=1-emerge;
+     Actors.hero(c,x,y-R(10*sin(Math.PI*emerge)),a.face,t,emerge?'jump':a.floor?(abs(a.vx)>6?'run':'idle'):a.vy<0?'jump':'fall',1-.3*emerge);
      c.restore()
    }
    if(a.flash>0&&f.mode!=='falling'&&f.mode!=='lost'){
@@ -8690,7 +8932,7 @@ function show(){
     '<div id="guide"><p class="manual">Когда появится шкала, собери 12 угощений без урона. Магнит и еда ×2 на 8 с.</p>'+
     '<div class="finds"><p><b>Кроны.</b> С пером прыгни дважды вдоль искр у сосны. Перепрыгивай валуны.</p>'+
     '<p><b>Переправа.</b> Перепрыгни по спинам восьми омулей и получи 30 очков. Дальше — Байкал.</p>'+
-    '<p><b>Золотая сова.</b> Прыгни на неё в пикировании. В полёте жми прыжок для взмаха.</p></div>'+
+    '<p><b>Золотая сова.</b> На середине Ольхона прыгни ей на спину, когда она пикирует. В полёте жми прыжок для взмаха.</p></div>'+
     '<div class="tactics"><p><b>Аршан.</b> Встань на сковородку. Влево — тормоз. Замани медведя под сосульки.</p>'+
     '<p><b>Туески.</b> Разбей прыжком. Чай даёт ×2 за еду, гриб уменьшает, пчёлы защищают. Орехи летят в цель при прыжке. Золотая бууза +30.</p>'+
     '<p><b>Доставка.</b> На Ольхоне донеси бухлер до флага. Полный котелок +50, половина +25.</p></div></div>':isHelp===4?
@@ -8700,7 +8942,7 @@ function show(){
     '<p>У зелёной стрелки запрыгни на верхний путь за пирожками.</p></div>'+
     '<div class="tactics"><p><b>Строптивая Ангара.</b> '+(touch?'Зелёными стрелками рули вверх и вниз. Жёлтая — прыжок.':'Рули стрелками ↑ и ↓. Пробел — прыжок.')+'</p>'+
     '<p>Иди за омулем в обход островков и водоворотов. Через брёвна прыгай.</p>'+
-    '<p>Перед порогом прыгай с жёлтой отметки на другой плот. Со второй половины течение ускоряется.</p></div></div>':isHelp?
+    '<p>Выровняйся со вторым плотом и прыгай у жёлтой стрелки. Перед серединой реки течение ускорится.</p></div></div>':isHelp?
     '<div id="guide"><p class="manual">'+manual+'</p><div class="finds">'+
     '<div class="guideRow"><canvas id="helpPoint" aria-label="Ягоды, голомянки, чебуреки и буузы"></canvas><span>Еда даёт по 1 очку.<br>Каждые 8 порций вернут сердце.</span></div>'+
     '<div class="guideRow"><canvas id="helpAir"></canvas>Баллон пополняет воздух. Без воздуха теряешь сердца.</div>'+
