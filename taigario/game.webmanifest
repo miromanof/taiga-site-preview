@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Тайгарио",
+  "short_name": "Тайгарио",
+  "lang": "ru",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "theme_color": "#0c2024",
+  "background_color": "#0c2024",
+  "icons": [
+    {
+      "src": "./taigario-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./taigario-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
