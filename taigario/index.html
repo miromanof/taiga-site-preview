@@ -2906,6 +2906,172 @@ const Forest=(()=>{
 })();
 
 ;
+// Water in world coordinates. Bake the shape and paths at the game's native
+// resolution once. At run time only the light, spray and foam travel.
+const Falls=(()=>{
+  const {rect,seed,surface,disk}=Forest;
+  const {round:R,floor:F,min,max,sin,abs}=Math;
+  const ice='#e2fff4',glint='#a1fbe8';
+  const unit=t=>t-F(t);
+
+  // The index represents elapsed time, not distance. A stroke has a fixed
+  // lifetime, so gravity stretches it without a break at the rock edge.
+  function ribbon(list,point,start,speed,count,rng,color,width=1){
+    const steps=220,first=F(start*steps),n=steps-first;
+    const xy=new Int16Array((n+1)*2);
+    for(let i=0;i<=n;i++){
+      const [x,y]=point((first+i)/steps);
+      xy[2*i]=R(x);xy[2*i+1]=R(y)
+    }
+    const marks=[];
+    for(let i=0;i<count;i++)marks.push({
+      phase:(i+rng(.7))/count,len:R(6+rng(18)),width:width+(rng()<.22?1:0)
+    });
+    list.push({xy,n,marks,color,rate:speed*steps/n})
+  }
+  function flow(c,list,t){
+    for(const {xy,n,marks,color,rate} of list){
+      c.fillStyle=color;
+      for(const m of marks){
+        const head=F(unit(t*rate+m.phase)*(n+m.len)),stop=min(head,n);
+        let x,y;
+        for(let i=max(0,head-m.len);i<=stop;i++){
+          const a=xy[2*i],b=xy[2*i+1];
+          if(a===x&&b===y)continue;
+          if(y!==undefined&&b-y>1)c.fillRect(a,y+1,m.width,b-y-1);
+          c.fillRect(a,b,m.width,m.width);
+          x=a;y=b
+        }
+      }
+    }
+  }
+
+  // Foam forms at impact and is carried away from it. Only detached
+  // droplets rise, then fall back on a short ballistic arc.
+  function splash(c,x,y,half,t,large=false){
+    const scale=large?1:.42,amount=large?48:13;
+    if(large)disk(c,'#90f7e8',x,y+1,half+8,7);
+    for(let i=0;i<amount;i++){
+      const u=unit(t*(1.12+(i*37%17)*.055)/(large?1:.72)+i*.618);
+      const side=i%2?1:-1;
+      const a=x+side*(half*((i*41)%97)/97+u*(8+i%17)*scale);
+      const b=y+scale*(u*11-6*(1-u)+i%5);
+      const size=R(scale*(4+i%8)*(1-u*.48));
+      if(size>0)disk(c,u<.48?ice:'#89eddf',a,b,size,max(1,R(size*.56)));
+      rect(c,u<.65?ice:'#65d9ce',a,b+4*scale,2+size,1)
+    }
+    for(let i=0;i<amount;i++){
+      const u=unit(t*(1.35+(i%7)*.15)/(large?1:.68)+i*.371),side=i%2?1:-1;
+      const h=scale*(7+(i*7)%23);
+      rect(c,i%3?ice:glint,x+side*(half*(i%13)/13+u*(14+i%26)*scale),
+        y+scale*(3*u-1)-4*h*u*(1-u),large&&i%3===0?2:1,large?2:1)
+    }
+  }
+
+  // Across the river each strip leaves the lip at a different depth.
+  // The surface is horizontal upstream and tangent to a parabola after it.
+  function river(bank,lip,span,pool){
+    const lines=[],rng=seed(4802);
+    const layers=[];
+    for(let i=0;i<=48;i++){
+      const q=i/48,x=lip-24*q,y=69+19*q;
+      const reach=span*(1-.55*q),drop=pool-y+3;
+      const at=u=>[x+reach*u,y+drop*max(0,u)**2];
+      layers.push({x,y,reach,drop});
+      if(i%2===0){
+        const col=i===0?ice:i%6===0?'#aefff5c9':i%4?'#d5fff69e':'#8af3e697';
+        ribbon(lines,at,-(x+10)/reach,1.42+rng(.36),R(2+(x+10)/reach),rng,col,i%8?1:2)
+      }
+    }
+    // Pixel columns between neighbouring streamlines close the silhouette,
+    // without an opaque rectangular curtain or a fixed vertical seam.
+    const pal=['#cefff0','#94f9e3','#69e6dd','#5ae1da','#47cfcf','#37c3cc',
+      '#2db3c4','#27abbf','#229fba','#208eb0','#197ca6','#146d95'];
+    for(let x=0;x<=lip+span;x++){
+      let prev;
+      for(let j=0;j<=48;j++){
+        const a=layers[j],u=max(0,(x-a.x)/a.reach);
+        const y=min(pool+3,R(a.y+a.drop*u*u));
+        if(j>0&&y>prev){
+          const shade=F((j-1)/4);
+          const light=sin(j*1.72+u*5)+.6*sin(j*.92-u*3);
+          const index=max(0,min(11,shade+R(light)-R(u*u*2)));
+          rect(bank,pal[index],x,prev,1,y-prev)
+        }
+        prev=y;if(y>=pool+3)break
+      }
+    }
+    // Fine, separated threads in front of the main sheet and off the crest.
+    for(let j=0;j<20;j++){
+      const outer=j<8,a=layers[outer?0:48];
+      const reach=a.reach*(outer?1.03+rng(.11):.63+rng(.37));
+      const y=a.y+(outer?-1:0),lift=outer?6+rng(14):0;
+      ribbon(lines,u=>[a.x+reach*u,y+(a.drop+lift)*u*u-lift*u],
+        0,1.27+rng(.45),1,rng,outer?'#d9fff2c9':'#8beee6af')
+    }
+    const center=lip+R(.72*span)-12,half=R(.28*span)+12;
+    // The impact sits at the foot of the arc, not directly below the lip.
+    for(let j=0;j<7;j++)disk(bank,'#a9fff421',center,pool-4,half+j*5,10+j*3);
+    const mist=surface(126,65);
+    for(let i=0;i<5;i++)for(let j=0;j<124;j++){
+      const h=F(Math.sqrt(max(0,(86-i*2)**2-(j-54)**2)));
+      rect(mist,['#ffd8856a','#f7f6805d','#90ffc658','#49bae65c','#c78bdd42'][i],j,101-h,1,2)
+    }
+    return (c,t)=>{
+      flow(c,lines,t);
+      c.drawImage(mist.canvas,center-19,pool-61);
+      for(let j=0;j<33;j++){
+        const u=unit(t*(.7+j%7*.044)+j*.372),side=j%2?1:-1;
+        const x=center+side*(half*.77+(55+j%17)*u);
+        rect(c,u<.4?'#b7fff0':'#72eddf99',x,pool+4+u*(j%23+4),4+R(u*11))
+      }
+      splash(c,center,pool,half,t,true)
+    }
+  }
+
+  function spring(bank){
+    const paths=[],rng=seed(9514);
+    // Two shallow streams part over the cave and gather on the shelf.
+    // The thin veil at the centre leaves the passage and its light visible.
+    for(let i=-26;i<=26;i++){
+      const side=i<0?-1:1,edge=abs(i)/26;
+      const top=-59+R(4*edge**4),spread=7+edge*2;
+      const at=u=>[i+side*spread*u*(2-u),top+(1-top)*u*u];
+      const strong=abs(i)>=11;
+      const shade=strong?['#1b92aecc','#42cbd2d9','#73e6dcda','#30b3c8dd'][F(rng(4))]:'#4ed8e92b';
+      if(strong||i%3===0)ribbon(paths,at,0,1.88+rng(.46),1,rng,
+        strong?(i%4?'#bafff0cc':ice):'#90ebee66');
+      for(let j=0;j<-top;j++){
+        const u=Math.sqrt(j/(-top)),x=at(u)[0];
+        if(!strong&&j>10&&i%3)break;
+        rect(bank,j<2?ice:j<5+sin(i)*2?glint:shade,x,top+j,2)
+      }
+    }
+    // A lip of water fans over the stone, pulls together and breaks up again.
+    for(let i=-17;i<=17;i++){
+      const edge=abs(i)/17;
+      const at=u=>[i*(1-.65*u+.59*u*u)+5*max(0,u)**2,
+        55*max(0,u)**2-1];
+      const shade=['#1887a9','#239fbc','#36c4ce','#4edbd8','#72e9da'][F(rng(5))];
+      for(let j=0;j<=55;j++){
+        const u=Math.sqrt(j/55),a=at(u);
+        rect(bank,j<2?ice:j<6+2*sin(i)||edge>.92?glint:shade,a[0],j-1,2)
+      }
+      if(i%2===0)ribbon(paths,at,-.38,1.95+rng(.45),2,rng,i%4?'#b1fff2b0':'#e0fff3d4')
+    }
+    rect(bank,'#bcffef',-23,-1,47,2);
+    return (c,x,y,t)=>{
+      c.save();c.translate(R(x),R(y));flow(c,paths,t);
+      for(const s of [-1,1])splash(c,s*26,-2,7,t+s*.35);
+      splash(c,5,54,16,t);
+      c.restore()
+    }
+  }
+  return {river,spring}
+})();
+
+
+;
 // Landscapes on the far side of the lake. Fireflies and snow use world coordinates.
 const Wild=(()=>{
   const {rect,seed,surface,pine,disk,grad,line}=Forest;
@@ -6362,11 +6528,12 @@ const Outdoor=(()=>{
      c.save();c.globalAlpha=clamp(4*t,0,1);
      Actors.hero(c,u,v,g.player.face,g.time+t,swim?'swim':k<1?'jump':'idle',.7+.3*k);
      if(falls){
+       // The same falling spray continues in front of the emerging hiker.
        c.globalAlpha=1-k;
-       for(let j=0;j<20;j++){
-         const xx=bx+j*2-19;
-         r(c,'#50ece688',xx,by-38,2,38);
-         r(c,'#e0fffc',xx,by-38+(j*13+t*75)%32,1,6)
+       for(let j=0;j<18;j++){
+         const u=(g.ticks/120*2.1+j*.618)%1;
+         const xx=bx+(j%2?1:-1)*(2+j%13+7*u*(2-u));
+         r(c,'#bcfff0ab',xx,by-49+44*u*u,1,1+4*u)
        }
      }
      c.restore();
@@ -6988,7 +7155,7 @@ const CrossingArt=(()=>{
    return X
  }
  let cascade;
- function ledge(w,lip,land,pool){
+ function ledge(w,lip,land,pool,span){
    const c=surface(w,270),rng=seed(5933);
    // A wooded slope connects the rim to the pool. Every trunk sits in
    // solid terrain, including at the narrowest camera width.
@@ -7077,30 +7244,14 @@ const CrossingArt=(()=>{
      const x=R(rng(lip*.8)),v=260+R(rng(30));
      boulder(c,x,v,R(12+rng(18)),R(14+rng(14)))
    }
-   // The top current bends over the rock lip. Strands accelerate as they fall.
-   grad(c,lip+3,70,89,[88,228,221],[15,111,135],2);
-   for(let i=0;i<lip+4;i+=5)r(c,foam,i,69+sin(i*.18)*1.5,6,3);
-   for(let i=0;i<86;i++){
-     const x=lip-17+i,s=i/85,v=R(69+s**3*44),shine=R(7+3*sin(i)+rng(20));
-     r(c,i%13<3?'#1e7fa2':'#1697b2',x,v,1,pool-v);
-     r(c,i%7<3?'#52d3d5':'#3cc1c6',x,v,1,pool-v-rng(63));
-     r(c,'#8df3df',x,v,1,shine);
-     r(c,foam,x,v,1,4+rng(4));
-     if(s>.76)r(c,'#98ffee',x,v,1,pool-v)
-   }
-   // A faint rainbow in the mist.
-   for(let i=0;i<5;i++)for(let j=0;j<115;j++){
-     const h=F(Math.sqrt(max(0,(86-i*2)**2-(j-49)**2)));
-     r(c,['#ffd8856a','#f7f6805d','#90ffc658','#49bae65c','#c78bdd42'][i],lip+13+j,pool+40-h,1,2)
-   }
-   return c.canvas
+   return {width:w,bank:c.canvas,flow:Falls.river(c,lip,span,pool)}
  }
  function waterfall(c,w,t,s){
    const lip=R(w*.29),pool=217,land=R(w*.81),span=R(min(122,w*.23)),end=max(480,w);
    const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
    const pan=R(land*ease((s-1.6)/2.93)),start=land-pan;
    Forest.sky(c,w,270,-start,t);
-   if(cascade?.width!==w)cascade=ledge(w,lip,land,pool);
+   if(cascade?.width!==w)cascade=ledge(w,lip,land,pool,span);
    const impact=lip+span,launch=land-min(97,R(w*.21)),jump=clamp((s-2.36)/.91,0,1),flight=clamp((s-.95)/.61,0,1);
    const drift=clamp((s-1.56)/.8,0,1);
    const x=R(s<.95?-42+(lip+42)*s/.95:s<1.56?lip+span*flight:impact+(launch-impact)*drift+min(43,max(0,s-2.36)*38));
@@ -7108,31 +7259,13 @@ const CrossingArt=(()=>{
    const spray=clamp((s-1.56)/.75,0,1);
    if(start>0){
      c.save();c.beginPath();c.rect(0,0,start,270);c.clip();c.translate(-pan,0);
-     c.drawImage(cascade,0,0);
-     for(let i=0;i<21;i++)r(c,i%3?'#c2ffed':foam,(i*49+t*119)%lip-12,72+i*3%15,12);
-     for(let j=0;j<66;j++){
-       const u=(t*1.14+j*.731)%1,i=F((j*37)%85),x=lip-17+i,v=69+44*(i/85)**3;
-       const h=v+(pool-v)*u*u;
-       r(c,j%4?'#a0fcecad':foam,x,h,1+j%4,min(pool-h,6+u*24));
-       if(j%3===0)r(c,'#d7fff1',x+2,h-4,2,2)
-     }
-     for(let i=0;i<33;i++){
-       const v=(t*2+i*.575)%1;
-       r(c,foam,lip+46+sin(i*13)*20+v*34,74+v*v*129,2,2+v*4)
-     }
-     for(let i=0;i<96;i++){
-       const u=((i*155+t*67)%land),v=pool+4+i*17%46;
+     c.drawImage(cascade.bank,0,0);
+     for(let i=0;i<60;i++){
+       const v=pool+4+i*17%46,dir=i%2?1:-1;
+       const u=impact-39+dir*((i*113+t*(36+i%23))%(dir===1?land-impact+40:impact-38));
        r(c,i%3?'#69ddd0a8':foam,u,v,3+i%15)
      }
-     for(let j=0;j<3;j++)for(let i=0;i<45;i++){
-       const u=lip-43+3*i+sin(i*35+t*3)*4,z=sin(t*4+i*3)*4+j*7;
-       d(c,['#b2ffef9f','#7eefdc','#e7fff0'][j],u,pool-7+z,5+(i*7)%6,5+R(cos(t*6+i)*3));
-       r(c,i%2?foam:'#83eae5',u,pool+11+z*.8,4+(i*5)%14,2)
-     }
-     for(let i=0;i<70;i++){
-       const u=(t*1.1+.61*i)%1;
-       r(c,i%3?foam:'#c3fff4',lip+27+cos(7*i)*(41+u*54),pool+4-4*u*(1-u)*(i%37),2,2)
-     }
+     if(pan<lip+span+104)cascade.flow(c,t);
      if(s<3.86){
        Forest.turnSprite(c,x,y,.61*sin(PI*flight)-.2*sin(PI*drift),sprite=>{
          if(!flight||flight===1)wake(sprite,-10,0,t);
@@ -7510,37 +7643,12 @@ const TrailArt=(()=>{
        r(c,'#b2ce5a',j+3*i,q+abs(i),3)
      }
    }
-   return c.canvas
+   return {bank:c.canvas,flow:Falls.spring(c)}
  }
  function waterfall(c,x,y,t){
    spring??=springBank();
-   c.drawImage(spring,x-149,y-146);
-   // Split the flow around the entrance. The two curtains reunite below the step.
-   for(let j=-31;j<=31;j++){
-     const u=x+j,v=y-58+R((j/31)**4*6),edge=abs(j);
-     const strong=edge>18;
-     r(c,strong?(j%5?'#30c7d7c9':'#1896b5d4'):'#31a8d62e',u,v,1,y-v);
-     r(c,strong?'#99ffee':'#79e5e9',u,v-1,1,4+R(sin(j*.6)*2)+edge%4);
-     r(c,ivory,u,v-2,1,2);
-     const streak=mod(j*23+F(t*89),70);
-     if(streak<y-v)r(c,strong?'#dbfff9de':'#76d7f639',u,v+streak,1,min(y-v-streak,4+edge%12));
-     if(strong&&j%3===0)d(c,'#d0fff0',u,y-1+R(sin(t*7+j)*2),5,3)
-   }
-   for(let j=-16;j<=16;j++){
-     const u=x+j,v=y+R((j/16)**4*4);
-     r(c,abs(j)>13?'#86f8e9':(j+16)%8<4?'#24bace':'#1389ab',u,v,1,57);
-     r(c,'#66e8e4',u,v,1,9+R(3*sin(j)));
-     r(c,'#d5fff3',u,v-1,1,3+j%3);
-     const k=mod(F(t*97)+j*19+F(j/4)*7,53);
-     r(c,'#c7ffffa8',u,v+k,1,min(53-k,4+abs(j)%12));
-     d(c,'#a4f3fa',u+j*.39,y+55+sin(t*7+j),4,2)
-   }
-   r(c,'#c5fff1',x-24,y-1,48,2);
-   for(let i=0;i<24;i++){
-     const k=mod(t*1.6+i*.71,1),side=i%2?1:-1;
-     const v=y+(i%3?0:54),u=x+side*(i%3?23:14);
-     r(c,'#e5ffff',u+side*k*(12+i%9),v-k*(1-k)*(23+i),1+i%2,2)
-   }
+   c.drawImage(spring.bank,x-149,y-146);
+   spring.flow(c,x,y,t)
  }
  function trail(c,w,g,b,t){
    const s=g.stage;
@@ -7580,7 +7688,8 @@ const TrailArt=(()=>{
    if(!e||abs(e.x-b-w*.5)>w*.5+150)return;
    const x=e.x-b,y=e.y;
    if(!s){
-     waterfall(c,x,y,t);
+     // The level clock stops while the hero enters or leaves the cave.
+     waterfall(c,x,y,g.ticks/120);
    }else if(s===1){
      if(g.mirLost)return mirPlaque(c,x,y,t);
      d(c,'#0c233f87',x,y+20,39,4);mir(c,x,y,-1,t);
