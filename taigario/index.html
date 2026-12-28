@@ -971,7 +971,7 @@ const Draw=(()=>{
   const ink='#10252b',ivory='#fff4c9',amber='#ffce55',light='#fefff0';
   // Five by seven lettering, including Cyrillic and numerals.
   const abc={
-    '?':[14,17,1,2,4,0,4],
+    '=':[0,0,31,0,31,0,0],'?':[14,17,1,2,4,0,4],
     '«':[0,5,10,20,10,5,0],'»':[0,20,10,5,10,20,0],'.':[0,0,0,0,0,6,6],Ъ:[24,8,8,14,9,9,14],
     А:[14,17,17,31,17,17,17],Б:[31,16,16,30,17,17,30],В:[30,17,17,30,17,17,30],Г:[31,16,16,16,16,16,16],
     Д:[14,10,10,10,10,31,17],Е:[31,16,16,30,16,16,31],Ё:[10,31,16,30,16,16,31],Ж:[21,21,21,14,21,21,21],
@@ -3556,7 +3556,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=27;
+const RULES_VERSION=28;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -4062,6 +4062,7 @@ const Trails=(()=>{
 // The same deterministic rules run locally and during league playback.
 const Outings=(()=>{
   const {min,max,abs,round,sin,PI,floor:F}=Math;
+  const streak=12,seconds=8;
   const finds=['tea','nuts','bees','tiny','golden'];
   const labels={tea:'Чай · еда ×2 на 10 с',nuts:'Орехи · прыгай для выстрела',bees:'Пчёлы · защита от двух ударов',
     tiny:'Поганка · крошка на 6 с',golden:'Золотая бууза +30'};
@@ -4089,7 +4090,8 @@ const Outings=(()=>{
         3:{pots:g.version>=26?[[4910,197,'tiny']]:[[1296,222,'nuts'],[4910,197,'tiny']],owls:[],skip:[217,987,1334,2413,3164,3624,4010,4958,6316],guards:[1658,2914,4751,6343,7439,8581],omit:[958,1268,3160,4279,4579],charge:5430},
         2:{pots:[[984,159,'bees'],[5430,203,'golden']],owls:[506,1611,2197,3848,5665,6355,6935,7590],skip:[225,568,1020,1668,1782,2673,3863,4172,5473,6106,6859,7493],guards:[2218,4607,6134,7274,7923],omit:[984,986,2596,3453,5171,6087],charge:6100}
       }[s];
-      a.startAt=course.charge;
+      // In older league recordings the streak only counted in a late section.
+      a.startAt=g.version>=28?0:course.charge;
       a.pots=course.pots.map(([x,y,key])=>({x,y,key}));
       g.creatures=g.creatures.filter(o=>o.kind==='owl'?course.owls.includes(o.home):!course.skip.includes(o.x));
       if(s===0&&g.version>=26)for(const o of g.creatures)if(o.kind==='owl')o.kind='hawk';
@@ -4145,17 +4147,38 @@ const Outings=(()=>{
   }
   function spill(g){
     const a=g.outing;
+    if(g.version>=28&&a.food>0)a.resetAt=g.time;
     a.food=0;
     if(a.cargo){a.cargo--;a.spill=1}
   }
   function bite(g,sound,tell){
     const a=g.outing;
     if(a.tea>0||a.feast>0){g.extras++;g.doubles++}
-    if(g.version>=23&&(!a.startAt||a.served||g.player.x<a.startAt||g.giant>0||g.feather>0))return;
-    if(a.feast<=0&&++a.food===12){
-      a.served=true;
-      a.food=0;a.feast=8;tell('Дико вкусно!',1.25);sound('unlock')
+    if(g.version>=23&&(a.startAt==null||a.served||g.player.x<a.startAt||
+        (g.version<28&&(g.giant>0||g.feather>0))))return;
+    if(g.version>=28&&!g.magnetHint){
+      g.magnetHint=true;a.hintAt=max(4.5,g.age)
     }
+    if(a.feast>0||++a.food!==streak)return;
+    a.served=true;a.food=0;
+    if(g.version<28){
+      a.feast=seconds;tell('Дико вкусно!',1.25)
+    }else{
+      // Check the route only once, on the twelfth bite. No camera dependence.
+      const food=foodByStage[g.stage];
+      let ahead=0;
+      for(const q of g.loot){
+        if(!q.taken&&q.item===food&&q.x>g.player.x&&++ahead>=streak)break
+      }
+      if(ahead<streak){
+        g.extras+=streak;g.doubles+=streak;
+        tell(streak+' без урона! За серию +'+streak,3)
+      }else{
+        a.feast=seconds;
+        tell(streak+' без урона! Магнит · еда ×2',2.8)
+      }
+    }
+    sound('unlock')
   }
   function open(g,q,sound,tell,burst){
     const a=g.outing;
@@ -4177,7 +4200,9 @@ const Outings=(()=>{
   }
   function tick(g,dt,sound,burst,hurt){
     const a=g.outing,p=g.player;
-    for(const key of ['tea','tiny','feast','flash','spill'])if(a[key]>0)a[key]=max(0,a[key]-dt);
+    // Tea and the magnet both double food. Resume the tea after the magnet.
+    if(a.tea>0&&(g.version<28||a.feast<=0))a.tea=max(0,a.tea-dt);
+    for(const key of ['tiny','feast','flash','spill'])if(a[key]>0)a[key]=max(0,a[key]-dt);
     for(const q of a.pots)if(q.flash>0)q.flash-=dt;
     if(a.ammo.length){
       for(const q of a.ammo){
@@ -4483,7 +4508,7 @@ const Outings=(()=>{
     return r.result==='won'?2:r.result==='crash'?1.78:1.26
   }
   const dive={edge:64,takeoff:.44,splash:1.13};
-  return {setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength,dive,rockRadius}
+  return {streak,seconds,setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength,dive,rockRadius}
 })();
 
 ;
@@ -4868,7 +4893,7 @@ function adventure(sound=()=>{},customOrder=null){
   }
   function start(easy=false,season='2026-12',mirLost=false){
     route=customOrder||(g.version>=23?STAGE_ORDER:OLD_ORDER);
-    g.pies=g.smoked=0;
+    g.magnetHint=false;g.pies=g.smoked=0;
     g.mirLost=g.version>=20&&mirLost;
     Object.assign(g,{rooms:0,courier:false,deliveries:0,doubles:0,wingMeals:0,chasePrize:0,roomTicks:0,extras:0,returns:0,deaths:0,buuzaTotal:0,hedgehogHit:false,omulSeen:false,photo:false});
     Object.assign(g,{easy,season,maxHearts:easy?6:4,rate:easy?.75:1,delay:easy?1.2:BREAK_DELAY,clean:0,cleanBoss:0,speedBonus:0,meters:0,ticks:0,finishTicks:0,chase:null,unclean:false,bossHit:false,shield:0});
@@ -5540,7 +5565,7 @@ function adventure(sound=()=>{},customOrder=null){
           }
           continue
         }
-        if(!l.taken&&g.outing.feast>0&&foodByStage.includes(l.item)&&Math.hypot(l.x-p.x,l.y-p.y+14)<52){
+        if(!l.taken&&g.outing.feast>0&&foodByStage.includes(l.item)&&Math.hypot(l.x-p.x,l.y-p.y+14)<(g.version>=28?80:52)){
           l.x=toward(l.x,p.x,dt*365);l.y=toward(l.y,p.y-14,dt*365)
         }
         if(!l.taken&&abs(l.x-p.x)<14&&abs(l.y-p.y+(g.stage===1?10:17))<19){
@@ -5596,7 +5621,7 @@ const Draw=(()=>{
   const ink='#10252b',ivory='#fff4c9',amber='#ffce55',light='#fefff0';
   // Five by seven lettering, including Cyrillic and numerals.
   const abc={
-    '?':[14,17,1,2,4,0,4],
+    '=':[0,0,31,0,31,0,0],'?':[14,17,1,2,4,0,4],
     '«':[0,5,10,20,10,5,0],'»':[0,20,10,5,10,20,0],'.':[0,0,0,0,0,6,6],Ъ:[24,8,8,14,9,9,14],
     А:[14,17,17,31,17,17,17],Б:[31,16,16,30,17,17,30],В:[30,17,17,30,17,17,30],Г:[31,16,16,16,16,16,16],
     Д:[14,10,10,10,10,31,17],Е:[31,16,16,30,16,16,31],Ё:[10,31,16,30,16,16,31],Ж:[21,21,21,14,21,21,21],
@@ -6008,7 +6033,7 @@ const Draw=(()=>{
       if(f.shield>0){item(g,x,63,f.stage===1?'shell':'cap');text(g,''+Math.ceil(f.shield),x+14,59,ivory)}
     }
     const boss=f.stage===BOSS,s=stages[f.stage];
-    if(f.version>=22)Outdoor.hud(g,f);
+    const occupied=f.version>=22?Outdoor.hud(g,f):0;
     const width=R(min(138,w-242)),x=R((w-width)/2)+27;
     plate(g,x,8,width,21);
     if(boss){
@@ -6035,8 +6060,17 @@ const Draw=(()=>{
     const tip=f.ride?f.ride.warning||(f.age<4?(f.ride.rail?'Влево тормози · вправо разгоняйся':'Вверх и вниз управляй плотом'):''):'';
     const invite=f.outing?.owlAt&&!f.outing.owl&&f.player.x>f.outing.owlAt-155&&f.player.x<=f.outing.owlAt+120;
     const line=invite?'Запрыгни на спину чайке':f.ride?(f.ride.warning||(f.toastTime>0?f.toast:tip)):f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
-    if(!line&&f.rewardNote&&!f.arrival)Outdoor.reward(g,f,w);
-    if(line){const size=line.length*6+18,top=f.stage===1?53:38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
+    if(!line&&f.rewardNote&&!f.arrival)Outdoor.reward(g,f,w,occupied);
+    const a=f.outing;
+    const hint=a?.hintAt!=null&&!a.served&&f.age>=a.hintAt&&f.age<a.hintAt+3.4&&!f.rewardNote;
+    const message=line||(hint?Outings.streak+(w<360?' без урона = магнит':' угощений без урона = магнит'):'');
+    if(message){
+      const size=message.length*6+18,left=occupied||0;
+      const wrap=left+size+4>w,top=f.stage===1||wrap?53:38;
+      const margin=a?.startAt===0?min(w-size-4,R(w*.41)):0;
+      const start=max(wrap?114:left,margin,R((w-size)/2));
+      plate(g,start,top,size,17,'#08242bec');text(g,message,start+size/2,top+5)
+    }
     if(pad)g.restore()
   }
   // A wider camera can see past the arena. Keep the fight centred and
@@ -6559,32 +6593,61 @@ const Outdoor=(()=>{
    if(a.cargo)pot(c,x-11*g.player.face,y-9,a.cargo);
    if(a.spill>0)for(let j=0;j<6;j++)d(c,gold,x-11+(j-2)*12*(1-a.spill),y-14-46*a.spill*(1-a.spill)+j,1)
  }
- function reward(c,g,w){
-   const note=g.rewardNote,top=g.stage===1?52:34;
-   const size=note.line.length*6+36,x=min(w-size-5,max(96,R((w-size)/2)+26));
+ function reward(c,g,w,occupied=0){
+   const note=g.rewardNote;
+   const label=note.icon==='tea'&&g.outing.feast>0?'Чай на паузе до конца магнита':note.line;
+   const size=label.length*6+36;
+   const wrap=occupied+size+5>w,top=g.stage===1||wrap?53:34;
+   const x=min(w-size-5,max(wrap?114:occupied,96,R((w-size)/2)+26,g.outing?.startAt===0?R(w*.41):0));
    plate(c,x,top,size,23,'#0a222af8');
    if(['nuts','bees','tiny','golden','tea'].includes(note.icon))prize(c,x+13,top+11,note.icon,g.time);
    else item(c,x+13,top+11,note.icon,g.time);
-   text(c,note.line,x+27,top+7,cream,1,false);
+   text(c,label,x+27,top+7,cream,1,false);
    r(c,'#284448',x+27,top+18,size-36,2);
    r(c,gold,x+27,top+18,(size-36)*note.time/4,2)
+ }
+ // The same horseshoe icon links the streak counter to its countdown.
+ function magnet(c,x,y){
+   for(const u of [x,x+7]){
+     r(c,'#ff5539',u,y+2,3,6);r(c,'#ffa351',u,y+2,1,5);
+     r(c,'#a8c9dc',u,y,3,3);r(c,'#f5fffb',u,y,3,2)
+   }
+   r(c,'#bc2740',x+2,y+8,6,2);r(c,'#ff5233',x+1,y+7,8,2);
+   r(c,'#ffad54',x+2,y+7,6)
+ }
+ function meter(c,g,x){
+   const a=g.outing,active=a.feast>0,reset=g.time-a.resetAt<1;
+   const color=active?gold:reset?'#ff8b79':mint;
+   plate(c,x,32,55,18,active?'#442935':reset?'#5c2331':ink);
+   magnet(c,x+5,35);
+   text(c,active?'×2 '+Math.ceil(a.feast)+'с':a.food+'/'+Outings.streak,x+34,35,color);
+   for(let j=0;j<Outings.streak;j++){
+     const lit=active?j<a.feast*Outings.streak/Outings.seconds:j<a.food;
+     r(c,lit?color:'#35505a',x+4+j*4,45,3,2)
+   }
+   return x+58
  }
  function hud(c,g){
    const a=g.outing;
    if(!a||g.stage===BOSS)return;
    if(g.version>=23){
-     if(a.startAt&&g.player.x>=a.startAt&&(!a.served||a.feast>0)){
+     const penalty=g.lastPenalty&&g.time<g.penaltyUntil;
+     let x=penalty?93:61;
+     if(g.version>=28){
+       if(a.startAt!=null&&(!a.served||a.feast>0))x=meter(c,g,x)
+     }else if(a.startAt&&g.player.x>=a.startAt&&(!a.served||a.feast>0)){
        r(c,'#1a333d',7,30,135,2);
        r(c,a.served?gold:mint,7,30,135*(a.served?a.feast/8:a.food/12),2)
      }
-     if(g.lastPenalty&&g.time<g.penaltyUntil)return;
-     let x=61;
+     if(penalty)return x;
      for(const [key,n] of [['tea',a.tea],['nuts',a.nuts],['tiny',a.tiny],['bees',a.bees],['pot',a.cargo]])if(n>0){
        plate(c,x,32,33,18,ink);
        if(key==='pot')pot(c,x+9,41,n);else prize(c,x+9,41,key,g.time);
-       text(c,String(Math.ceil(n)),x+24,38,gold);x+=34
+       if(key==='tea'&&a.feast>0){r(c,cream,x+21,37,2,7);r(c,cream,x+25,37,2,7)}
+       else text(c,String(Math.ceil(n)),x+24,38,gold);
+       x+=34
      }
-     return
+     return x
    }
    r(c,'#1a333d',7,30,135,2);
    const full=a.feast>0;
@@ -9766,7 +9829,7 @@ function music(){
     // 32 bars at 150 BPM. Use the duplicated first beat to stay clear of MP3 padding.
     src.loopStart=.26;src.loopEnd=51.46
   }
-  const offset=wanted==='disco'?party.t:wanted==='feast'?8-f.outing.feast:
+  const offset=wanted==='disco'?party.t:wanted==='feast'?Outings.seconds-f.outing.feast:
     wanted==='owl34'||wanted==='pan34'?f.trip.age%src.buffer.duration:songTime[wanted];
   if(offset>=src.buffer.duration)return;
   const volume={rails35:.49,river35:.26,owl34:.28,pan34:.30,feast:.31,morning:.18,disco:.55,victory:.41,battle:.32,snow:.28,chase:chaseGain,east:.28,baikal:.31};
@@ -10144,6 +10207,10 @@ function show(){
   const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Бурундук присел? Сейчас прыгнет! С треснувшего бревна спрыгни за '+(f.easy?'1,2':'0,5')+' секунды.','Собирай чебуреки, уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.',
     'Влево — тормоз, вправо — газ. Перепрыгивай камни и вагонетки. Собирай золото Колчака на обоих путях.',
     'Обходи водовороты и камни. Перепрыгивай брёвна. У белой пены прыгай на следующий плот.'];
+  const meter=f.outing;
+  const magnetTip=pause&&meter?.startAt===0?
+    (meter.feast>0?'<p>Магнит притягивает еду. За неё получишь вдвое больше очков ещё '+Math.ceil(meter.feast)+' с.</p>':
+    !meter.served?'<p><b>Магнит · '+meter.food+'/'+Outings.streak+'.</b> Собери '+Outings.streak+' угощений без урона. Один раз за уровень.</p>':''):'';
   $('tricks').hidden=!isHelp;
   $('tricks').textContent=isHelp===4?'Правила':isHelp===3?'Дрезина и плот':isHelp===2?'Приключения':'Секреты';
   $('copy').innerHTML=keyIcons(isHelp===2?
@@ -10154,7 +10221,7 @@ function show(){
     '<div class="tactics"><p><b>Золотой гриб</b> превращает тебя в великана на 7 с. Перо совы даёт второй прыжок на 12 с.</p>'+
     '<p><b>Отбей шишку</b> или снежок ногами в прыжке. За попадание в белку получишь 15 очков.</p>'+
     '<p><b>Мост.</b> Верхний путь даёт до 20 очков. Полупрозрачный бегун повторяет твой лучший забег месяца.</p></div></div>':isHelp===3?
-    '<div id="guide"><p class="manual">Когда появится шкала, собери 12 угощений без урона. Магнит и еда ×2 на 8 с.</p>'+
+    '<div id="guide"><p class="manual">Собери 12 угощений без урона. Магнит даст ×2 за еду на 8 с.<br>Если впереди меньше 12 угощений, сразу получишь +12 очков.</p>'+
     '<div class="finds"><p><b>Кроны.</b> С пером прыгни дважды вдоль искр у сосны. Перепрыгивай валуны.</p>'+
     '<p><b>Переправа.</b> Перепрыгни по спинам восьми омулей и получи 30 очков. Дальше — Байкал.</p>'+
     '<p><b>Чайка-необычайка.</b> На Ольхоне запрыгни ей на спину. Жми прыжок для взмаха. Заденешь скалу — полёт окончен.</p></div>'+
@@ -10187,7 +10254,7 @@ function show(){
     pause&&f.trip?'<p><b>'+f.trip.name+'</b></p><p>'+f.trip.tip+'</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
     pause&&f.chase?'<p>Когда загорится «Прыгай», нажми один раз. Герой перепрыгнет всю группу. Под ветками беги. Верхний мост даёт бонус, по нижнему можно просто пробежать.</p>':
-    pause?'<p>'+manual+'</p><p><b>'+stages[f.stage]+'.</b> '+hints[f.stage]+'</p>':
+    pause?'<p>'+manual+'</p><p><b>'+stages[f.stage]+'.</b> '+hints[f.stage]+'</p>'+magnetTip:
     (f.lastPenalty?'<p class="deduction">−'+f.lastPenalty+' за потерю последнего сердца</p>':'')+
     '<p>'+(f.stage===BOSS?'Начни бой с полными сердцами.':f.stage===1?'Продолжи с последнего буя.':f.stage===RAIL?'Продолжи со станции.':f.stage===RIVER?'Продолжи с причала.':'Продолжи с последнего привала.')+' '+hints[f.stage]+'</p>');
   drawKeys($('copy'),'#ffdc81');
