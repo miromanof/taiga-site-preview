@@ -3428,9 +3428,14 @@ const Routes=(()=>{
       [2952,119],[3177,135],[3444,161],[4004,108],[4618,156],[5090,126],[5588,158],
       [6070,153],[6435,137],[6930,148],[7183,138]].map(([x,y])=>({x,y}));
     g.airMax=g.easy?20:13;
-    for(const [x,y] of [[570,139],[1296,128],[1950,187],[2495,137],[3175,130],
-      [3994,98],[4649,153],[5585,133],[6058,168],[6425,127],[7060,185]])
-      g.loot.push({x,y,item:'tank'});
+    // Place refills where the channels rejoin. The long breath in Walk
+    // permits longer gaps; recorded runs still need the old eleven tanks.
+    const tanks=g.version<29?
+      [[570,139],[1296,128],[1950,187],[2495,137],[3175,130],[3994,98],
+       [4649,153],[5585,133],[6058,168],[6425,127],[7060,185]]:
+      g.easy?[[1360,130],[2955,94],[4622,173],[6131,141]]:
+      [[1296,128],[2288,134],[3389,163],[4598,181],[5585,133],[6631,179]];
+    for(const [x,y] of tanks)g.loot.push({x,y,item:'tank'});
     // Keep the 136 fish of the previous course. Deeper detours pay better.
     for(const [x,y,n=4] of [[122,143],[270,121],[457,178],[676,80],[938,86,3],[971,194,5],
       [1137,195],[1388,138],[1630,141],[1835,190],[2170,94],[2317,156],
@@ -3556,7 +3561,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=28;
+const RULES_VERSION=29;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -4062,7 +4067,7 @@ const Trails=(()=>{
 // The same deterministic rules run locally and during league playback.
 const Outings=(()=>{
   const {min,max,abs,round,sin,PI,floor:F}=Math;
-  const streak=12,seconds=8;
+  const streak=30,seconds=8,finishBonus=12;
   const finds=['tea','nuts','bees','tiny','golden'];
   const labels={tea:'Чай · еда ×2 на 10 с',nuts:'Орехи · прыгай для выстрела',bees:'Пчёлы · защита от двух ударов',
     tiny:'Поганка · крошка на 6 с',golden:'Золотая бууза +30'};
@@ -4079,7 +4084,7 @@ const Outings=(()=>{
       // identical for every run in the league, including full server replays.
       const s=g.stage;
       if(s===1){
-        // The first tank and the first narrow passage teach swimming in peace.
+        // Give the player time to learn to swim before the first attackers.
         g.sentries=g.sentries.filter(o=>![1522,2719,5212].includes(o.x));
         g.creatures=g.creatures.filter(o=>o.home>=1060);
         return
@@ -4159,23 +4164,26 @@ const Outings=(()=>{
     if(g.version>=28&&!g.magnetHint){
       g.magnetHint=true;a.hintAt=max(4.5,g.age)
     }
-    if(a.feast>0||++a.food!==streak)return;
+    const target=g.version>=29?streak:12;
+    if(a.feast>0||++a.food!==target)return;
     a.served=true;a.food=0;
     if(g.version<28){
       a.feast=seconds;tell('Дико вкусно!',1.25)
     }else{
-      // Check the route only once, on the twelfth bite. No camera dependence.
+      // A longer streak does not raise the minimum number of pickups needed
+      // for a useful magnet or the compensation near the finish.
       const food=foodByStage[g.stage];
       let ahead=0;
       for(const q of g.loot){
-        if(!q.taken&&q.item===food&&q.x>g.player.x&&++ahead>=streak)break
+        if(!q.taken&&q.item===food&&q.x>g.player.x&&++ahead>=finishBonus)break
       }
-      if(ahead<streak){
-        g.extras+=streak;g.doubles+=streak;
-        tell(streak+' без урона! За серию +'+streak,3)
+      if(ahead<finishBonus){
+        a.lateBonus=true;
+        g.extras+=finishBonus;g.doubles+=finishBonus;
+        tell(target+' без урона! За серию +'+finishBonus,3)
       }else{
         a.feast=seconds;
-        tell(streak+' без урона! Магнит · еда ×2',2.8)
+        tell(target+' без урона! Магнит · еда ×2',2.8)
       }
     }
     sound('unlock')
@@ -4315,7 +4323,8 @@ const Outings=(()=>{
         for(let i=-1;i<=1;i++)item(x+i*44,high?171:96,'buuza',2)
       }
     }
-    sound(({tree:'unlock',fish:'splash',cave:'bubbles',pan:'swish',owl:'wings'})[kind])
+    // The crossing starts on dry land. Its fall and dive own the splash.
+    if(kind!=='fish')sound(({tree:'unlock',cave:'bubbles',pan:'swish',owl:'wings'})[kind])
   }
   function slope(x){return round(182+sin(x/166)*17+sin(x/76)*6)}
   function vertical(r,k,dt,jump){
@@ -4373,7 +4382,7 @@ const Outings=(()=>{
       }
       if(abs(r.x-pad.x)<=pad.w*.5+4&&prev<=pad.y+.1&&r.y>=pad.y&&r.vy>=0){
         r.y=pad.y;r.floor=true;r.vy=0;
-        if(pad.phase&&!pad.landed){pad.landed=true;pad.sink=g.version>=24?(g.easy?1.35:.88):g.easy?1.1:.65;sound('plop')}
+        if(pad.phase&&!pad.landed){pad.landed=true;pad.sink=g.version>=24?(g.easy?1.35:.88):g.easy?1.1:.65;sound('land')}
       }
     }
     if(r.y>(fish?223:263))return 'fall'
@@ -4479,7 +4488,7 @@ const Outings=(()=>{
       if(r.fade<exitLength(r,g.version))return;
       g.trip=null;
       if(r.kind==='fish'){
-        zone(next);
+        zone(next,true);
         if(r.result==='won'&&g.version<24)begin(g,'cave',sound)
       }else{
         p.safe=1.65;
@@ -4508,7 +4517,7 @@ const Outings=(()=>{
     return r.result==='won'?2:r.result==='crash'?1.78:1.26
   }
   const dive={edge:64,takeoff:.44,splash:1.13};
-  return {streak,seconds,setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength,dive,rockRadius}
+  return {streak,seconds,finishBonus,setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength,dive,rockRadius}
 })();
 
 ;
@@ -4875,7 +4884,7 @@ function adventure(sound=()=>{},customOrder=null){
     for(const a of g.plats)if(a.fragile){a.breakAt=0;a.falling=false;a[1]=a.base}
     g.cam=clamp(cp.x-g.width*.3,0,max(0,g.end-g.width));
   }
-  function zone(stage){
+  function zone(stage,submerged=false){
     g.fromFalls=g.version>=24&&stage===BOSS&&g.stage===RIVER&&!!g.ride?.exit;
     // A new route or a retry restores health. Ordinary stage changes carry it over.
     if(g.version<25)g.hearts=g.maxHearts;
@@ -4888,7 +4897,10 @@ function adventure(sound=()=>{},customOrder=null){
       g.traps=g.traps.filter((_,i)=>i%2===0)
     }
     g.check=0;spawn(g.stops[0]);
-    if(stage===1){sound('splash');burst(49,120,'bubble',16)}
+    if(stage===1){
+      if(!submerged)sound('splash');
+      burst(49,120,'bubble',16)
+    }
     if(stage===BOSS)tell('Дождись стрелки над ежом',3)
   }
   function start(easy=false,season='2026-12',mirLost=false){
@@ -6119,7 +6131,7 @@ const Draw=(()=>{
     const noticeY=water?53:head+11;
     const a=f.outing;
     const hint=a?.hintAt!=null&&!a.served&&f.age>=a.hintAt&&f.age<a.hintAt+3.4&&!f.rewardNote;
-    const message=line||(hint?Outings.streak+(span<360?' без урона = магнит':' угощений без урона = магнит'):'');
+    const message=line||(hint?Outings.streak+(span<360?' без урона':' угощений без урона')+' · магнит раз за уровень':'');
     // The column stays put when a jump crosses the temporary hint.
     if(!f.ride&&(message||f.rewardNote)){
       const dx=abs(f.player.x-camera(f,w)-left-mid);
@@ -6684,9 +6696,13 @@ const Outdoor=(()=>{
    plate(c,x,32,55,18,active?'#442935':reset?'#5c2331':ink);
    magnet(c,x+5,35);
    text(c,active?'×2 '+Math.ceil(a.feast)+'с':a.food+'/'+Outings.streak,x+34,35,color);
-   for(let j=0;j<Outings.streak;j++){
-     const lit=active?j<a.feast*Outings.streak/Outings.seconds:j<a.food;
-     r(c,lit?color:'#35505a',x+4+j*4,45,3,2)
+   // Ten fixed segments in the same 55px chip, with partial fills for each pickup.
+   const fraction=active?a.feast/Outings.seconds:a.food/Outings.streak;
+   const pixels=R(fraction*40);
+   for(let j=0;j<10;j++){
+     const left=x+3+j*5;
+     r(c,'#35505a',left,45,4,2);
+     if(pixels>4*j)r(c,color,left,45,min(4,pixels-4*j),2)
    }
  }
  function hud(c,g,layout){
@@ -10282,7 +10298,9 @@ function show(){
   const meter=f.outing;
   const magnetTip=pause&&meter?.startAt===0?
     (meter.feast>0?'<p>Магнит притягивает еду. За неё получишь вдвое больше очков ещё '+Math.ceil(meter.feast)+' с.</p>':
-    !meter.served?'<p><b>Магнит · '+meter.food+'/'+Outings.streak+'.</b> Собери '+Outings.streak+' угощений без урона. Один раз за уровень.</p>':''):'';
+    !meter.served?'<p><b>Магнит · '+meter.food+'/'+Outings.streak+'.</b> Собери '+Outings.streak+' угощений без урона. Один раз за уровень.</p>':
+    meter.lateBonus?'<p>Финиш близко! За серию ты получил +'+Outings.finishBonus+' очков вместо магнита.</p>':
+    '<p>Магнит уже сработал на этом уровне.</p>'):'';
   $('tricks').hidden=!isHelp;
   $('tricks').textContent=isHelp===4?'Правила':isHelp===3?'Дрезина и плот':isHelp===2?'Приключения':'Секреты';
   $('copy').innerHTML=keyIcons(isHelp===2?
@@ -10293,7 +10311,7 @@ function show(){
     '<div class="tactics"><p><b>Золотой гриб</b> превращает тебя в великана на 7 с. Перо совы даёт второй прыжок на 12 с.</p>'+
     '<p><b>Отбей шишку</b> или снежок ногами в прыжке. За попадание в белку получишь 15 очков.</p>'+
     '<p><b>Мост.</b> Верхний путь даёт до 20 очков. Полупрозрачный бегун повторяет твой лучший забег месяца.</p></div></div>':isHelp===3?
-    '<div id="guide"><p class="manual">Собери 12 угощений без урона. Магнит даст ×2 за еду на 8 с.<br>Если впереди меньше 12 угощений, сразу получишь +12 очков.</p>'+
+    '<div id="guide"><p class="manual">Собери '+Outings.streak+' угощений без урона. Магнит притянет еду и удвоит очки за неё на '+Outings.seconds+' с.<br>По разу в Тайге, Аршане и на Ольхоне. Если впереди меньше '+Outings.finishBonus+' угощений, вместо магнита получишь +'+Outings.finishBonus+' очков.</p>'+
     '<div class="finds"><p><b>Кроны.</b> С пером прыгни дважды вдоль искр у сосны. Перепрыгивай валуны.</p>'+
     '<p><b>Переправа.</b> Перепрыгни по спинам восьми омулей и получи 30 очков. Дальше — Байкал.</p>'+
     '<p><b>Чайка-необычайка.</b> На Ольхоне запрыгни ей на спину. Жми прыжок для взмаха. Заденешь скалу — полёт окончен.</p></div>'+
