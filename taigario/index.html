@@ -3561,13 +3561,15 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=29;
+const RULES_VERSION=31;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
   function roll(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const a={age:0,distance:0,velocity:0,hero:classic?159:174,y:218,vy:0,held:false,buffer:0,hit:0,obstacles:[],passedBoughs:[],next:530,flash:0,landed:0};
-  const assisted=version>=26;
+  const manual=version>=31;
+  // Versions 26–30 recorded queued jumps. Replay those inputs exactly.
+  const assisted=version>=26&&!manual;
   const rhythm=version>=17,initial=easy?128:156;
   const top=rhythm?initial*3:easy?248:348,accel=rhythm?(easy?4.6:7.8):easy?2.4:4.8;
   if(rhythm)a.initial=initial;
@@ -3634,6 +3636,26 @@ function createChase(season,easy,version=RULES_VERSION){
     }
     const long=pattern[0]==='l';pattern=pattern.slice(1);
     const first=a.obstacles.length;
+    if(manual){
+      // One fixed arc for every fast jump. Place the spire around the apex
+      // and reserve a landing beat before a low bough or the next takeoff.
+      // Times refer to the same projected speed even during acceleration.
+      if(long){
+        ground(at(.195+roll()*.012),2);
+        a.obstacles.push({x:at(.333)-17,w:34,h:46,type:4});
+        ground(at(.49+roll()*.013)-36,1)
+      }else{
+        const early=roll()<.5;
+        ground(at(.22+roll()*.085),early?0:1);
+        if(early&&roll()<.46+.47*pressure)ground(at(.405),0)
+      }
+      if(roll()<(long?.35:.85)){
+        const branch=.860-.072*pressure+roll()*.06;
+        a.obstacles.push({x:at(branch),w:32,h:180,type:3});
+        a.next=at(branch+38/speed+.193-.10*pressure+roll()*.095)
+      }else a.next=at(.95-.09*pressure+roll()*.18);
+      return
+    }
     if(long){
       // The centre block stands above the apex of a tap.
       ground(at(.145+roll()*.054),2);
@@ -3668,7 +3690,7 @@ function createChase(season,easy,version=RULES_VERSION){
     if(version>=11&&!easy&&speed===top){sprintGroup(ground);return}
     const type=Math.floor(roll()*3);
     ground(a.next,type);
-    if(assisted)a.obstacles[a.obstacles.length-1].launch=a.next-speed*.282;
+    if(assisted||manual&&generated<=3)a.obstacles[a.obstacles.length-1].launch=a.next-speed*.282;
     const pair=effort>.32&&roll()<(easy?.27:.65)*effort;
     if(pair)ground(a.next+36,type===0?2:0);
     // Keep a running interval either side of a branch, even after a double obstacle.
@@ -3685,8 +3707,7 @@ function createChase(season,easy,version=RULES_VERSION){
     }
   }
   let jumpTicks=0,quick=false,pressTime=0,shortJump=false;
-  // Share the highlighted timing window with the input handler. Each row
-  // has just one launch, even when it contains two rocks and a tall centre.
+  // Only for old tournament replays. The new tutorial is visual only.
   function guide(pos,speed,deck){
     let target=a.obstacles.find(o=>o.launch!=null&&!o.used&&o.launch>pos-speed*(o.cue?.095:.18));
     if(deck){
@@ -3715,7 +3736,7 @@ function createChase(season,easy,version=RULES_VERSION){
     const speed=modern?Math.min(top,initial+(a.age-2)*accel):(easy?128:156)+Math.min(easy?108:168,(a.age-2)*(easy?1.6:2.1));
     a.velocity=speed;a.distance+=speed*dt;
     const pressed=k.up&&!a.held;
-    if(pressed)a.buffer=.13;
+    if(!manual&&pressed)a.buffer=.13;
     a.held=!!k.up;
     pressTime=k.up?pressTime+dt:0;
     const pos=a.distance+a.hero,deck=a.forks[0];
@@ -3727,9 +3748,10 @@ function createChase(season,easy,version=RULES_VERSION){
         else a.buffer=pos>=a.queued.launch?dt:0
       }
     }
-    if((a.y>=218||deck?.upper&&a.y===180&&a.vy===0)&&a.buffer>0){
+    const grounded=a.y>=218||deck?.upper&&a.y===180&&a.vy===0;
+    if(grounded&&(manual?pressed:a.buffer>0)){
       const target=a.queued;
-      quick=target?!!target.cue:pos>=a.rapidAt&&!(deck&&pos>=deck.x-speed*.51&&pos<=deck.end);
+      quick=manual?pos>=a.rapidAt:target?!!target.cue:pos>=a.rapidAt&&!(deck&&pos>=deck.x-speed*.51&&pos<=deck.end);
       jumpTicks=0;
       a.vy=quick?-360:easy?-296:-275;a.buffer=0;sound('jump');
       if(assisted){
@@ -3745,10 +3767,9 @@ function createChase(season,easy,version=RULES_VERSION){
         }
       }
     }
-    a.buffer-=dt;
+    if(!manual)a.buffer-=dt;
     const prev=a.y;
-    // A buffered tap must stay short even if the next press has begun.
-    if(quick&&jumpTicks++===16&&(assisted?shortJump:pressTime<.133))a.vy=-38;
+    if(!manual&&quick&&jumpTicks++===16&&(assisted?shortJump:pressTime<.133))a.vy=-38;
     a.vy+=dt*(quick?1080:728);a.y+=a.vy*dt;
     if(a.y>=218){a.y=218;a.vy=0;quick=false}
     if(deck){
@@ -3791,6 +3812,16 @@ function createChase(season,easy,version=RULES_VERSION){
       a.obstacles.push({x:a.next,w:[25,30,20][type],h:[20,24,29][type],type});
       // Leave at least a full jump plus a recovery window at the next obstacle.
       a.next+=Math.ceil((speed+9)*((easy?1.44:1.13)+roll()*.67))
+    }
+    if(manual&&(a.prompt||a.obstacles[0].launch!=null)){
+      // The first three groups each have one demonstration. Its timing
+      // is never read by movement or collision detection.
+      const target=a.obstacles[0];
+      a.prompt=null;
+      if(target.launch!=null&&a.y===218){
+        const lead=(target.launch-pos)/speed,window=easy?.16:.125;
+        if(lead<=1.02&&lead>=-.105)a.prompt={target,lead,window,go:lead<=window}
+      }
     }
     const o=a.obstacles[0],x=o.x-a.distance-a.hero;
     if(modern){
@@ -4569,6 +4600,8 @@ const Crossings=(()=>{
       }
       for(const [x,len] of [[2950,44],[5320,55],[6970,51],[7710,56],[8810,58]]){
         const end=x+(g.version>=24&&x===5320?(g.easy?100:125):g.easy?len-12:len);
+        // The lower line stays open beneath every optional elevated route.
+        if(g.version>=30&&a.forks.some(b=>x<b.end&&end>b.x))continue;
         a.gaps.push({x,end});
         if(g.version>=24&&x===5320)drops(x-35,5,45,0,64);
         else if(!a.forks.some(b=>x>=b.x&&x<=b.end))drops(x-43,5,33,0,65)
@@ -5397,7 +5430,7 @@ function adventure(sound=()=>{},customOrder=null){
       tell(phase===3?'Двойной залп · отойди':b.fan?'Веер · отойди и прыгай':'Перепрыгни иглы',b.clock)
     }
     function open(){
-      b.pose='dizzy';
+      b.pose='dizzy';b.pursuit=false;
       // The boss clock advances at 75% speed on a walk. Keep the cue in real seconds.
       b.openFor=g.version>=21?1.5:phase===3?2.45:2.65;
       b.clock=b.openFor;
@@ -5414,6 +5447,12 @@ function adventure(sound=()=>{},customOrder=null){
         return
       }
       b.duration=max(.55,abs(b.x-target)/(attack?207:rage?190:165));b.clock=b.duration
+    }
+    // A missed stomp starts a pursuit. After the dash keep closing the gap
+    // while aiming, leaving room for a dodge and the next opening.
+    if(b.pursuit&&['charge','repeat','recover'].includes(b.pose)){
+      const gap=p.x-b.x;
+      if(abs(gap)>96)b.x=toward(b.x,p.x-b.face*96,dt*(rage?113:91))
     }
     if(b.pose==='idle'){
       if(tracking){
@@ -5457,7 +5496,11 @@ function adventure(sound=()=>{},customOrder=null){
     }else if(b.pose==='recover'&&b.clock<=0)open();
     else if(b.pose==='dizzy'){
       // Close before collision checks, even with fractional tick residue.
-      if(g.version>=21){if(b.clock<1e-9)charge()}
+      if(g.version>=30&&b.clock<1e-9){
+        // Reuse the telegraphed return roll. Lock direction only on launch.
+        b.pursuit=true;b.pose='windup';b.clock=.66;
+        tell('Перепрыгни ежа',b.clock/g.rate+.3)
+      }else if(g.version>=21){if(b.clock<1e-9)charge()}
       else if(b.clock<=0){b.pose='idle';b.clock=.5}
     }
     for(const s of g.bullets){
@@ -7180,14 +7223,19 @@ const Rapids=(()=>{
      stone(q,-14,9,6,8);stone(q,7,10,9,9);stone(q,17,7,5,7);
      rocks.set(id,q.canvas)
    }
-   d(c,'#105371',x+3,y+5,23,11);c.drawImage(rocks.get(id),x-30,y-31);
-   for(let i=0;i<42;i++){
-     const a=wrap(t*1.28+i*.719),side=i%2?1:-1;
-     const u=x-22*cos(a*PI)+max(0,a-.6)*66;
-     const v=y+5+side*(4+sin(a*2.62)*9+i%3)+sin(i*4+t*6);
-     r(c,i%3?spray:mint,u,v,1+i%6,1+i%2);
-     if(i%3===0)r(c,spray,x-22+13*a,y+1-29*a*(1-a)+i%7,2,2)
+   // The current splits at the upstream face, then rejoins in the lee.
+   // Draw both streams in the water plane, behind the opaque rock silhouette.
+   d(c,'#105371',x+3,y+5,23,11);
+   for(let i=0;i<52;i++){
+     const a=wrap(t*1.08+i*.719),near=i%2,side=near?1:-1;
+     const u=-30+79*a;
+     const bend=Math.sqrt(max(0,1-(u/29)**2));
+     const spread=(near?10:17)*bend+4+i%3+max(0,u-20)*.19;
+     const v=y+4+side*spread+sin(i*4+t*6);
+     r(c,i%3?spray:mint,x+u,v,1+i%5,1+(i%5===0));
+     if(i%4===0)r(c,spray,x-29+12*a,y+3-26*a*(1-a)+i%6,2,2)
    }
+   c.drawImage(rocks.get(id),x-30,y-31);
  }
  function rapids(c,b,off,t){
    const u=b.x-off,w=b.end-b.x,y=R(Crossings.stream(b.x)),start=b.launch-off;
@@ -7445,6 +7493,42 @@ const CrossingArt=(()=>{
      d(c,'#ffbb3b',x+20,y-19,3);r(c,'#fffce2',x+20,y-21,2,4)
    }
  }
+ // Shallow, riveted steelwork hangs from the upper rail, leaving the
+ // lower line open. Fade its depth to zero where the two rails merge.
+ const spans=new Map();
+ function highRail(b){
+   if(spans.has(b.x))return spans.get(b.x);
+   const length=b.end-b.x,deck=surface(length,270),bay=30;
+   for(let j=0;j<length;j++){
+     const x=b.x+j,y=R(Crossings.height(x,b));
+     const room=R(Crossings.grade(x))-y;
+     if(room<2)continue;
+     const depth=min(17,room-1);
+     const strip=(color,v,h=1)=>{
+       if(v<depth)r(deck,color,j,y+v,1,min(h,depth-v))
+     };
+     const u=j%bay;
+     if(depth>6){
+       // A Warren truss with a continuous bottom chord and gusset plates.
+       const z=5+R((1-abs(u-15)/15)*9);
+       strip('#201f34',z-1,4);strip('#855049',z,2);
+       strip('#d58b54',z,1);
+       if(u<2||u===bay-1){
+         strip('#312737',5,9);if(!u)strip('#a26046',5,9)
+       }
+       strip('#1d2032',13,4);strip('#9b5744',14,2);strip('#d8985c',14);
+       if(abs(u-15)<3||u<2||u===bay-1){
+         strip('#4a3340',12,4);strip('#ba7651',13,2);
+         if(!u||u===15)strip('#ffca7e',13)
+       }
+     }
+     strip(ink,-1,8);
+     strip('#a9684a',3,3);strip('#dd9356',3,2);
+     if(u%10<3){strip('#442e39',3,4);if(u%10===1)strip('#dca66e',4)}
+     strip('#b8bfce',0,2);strip('#fff4c2',0)
+   }
+   spans.set(b.x,deck.canvas);return deck.canvas
+ }
  function tracks(c,w,g,t,off){
    const a=g.ride,p=g.player,X=R(p.x)-off;
    if(!sky||sky.width!==w)sky=panorama(w);
@@ -7468,26 +7552,18 @@ const CrossingArt=(()=>{
      c.restore()
    }
    for(let j=F(off/96)*96;j<w+off;j+=96)c.drawImage(piers,j-off,R(Crossings.grade(j+48))+3);
-   function rail(left,right,b){
-     for(let i=max(left,F((off-5)/2)*2);i<=min(right,off+w);i+=2){
-       const u=i-off,y=R(Crossings.height(i,b));
-       if(!b&&a.gaps.some(o=>i>o.x&&i<o.end)){
-         r(c,'#101f37',u,y,2,114);if(i%8===0)r(c,'#335474',u,y+12+i%29,1,24);
-         continue
-       }
-       if(b&&i%58===0){r(c,ink,u,y+1,5,Crossings.grade(i)-y);l(c,'#794137',u,y+40,u+29,y,3)}
-       r(c,ink,u,y-1,2,b?8:14);
-       r(c,'#a9684a',u,y+3,2,b?3:7);r(c,'#dd9356',u,y+3,2,2);
-       if(i%10<2)r(c,'#462c36',u,y+3,3,7);
-       r(c,'#b8bfce',u,y,2,2);r(c,b?'#85ffcf':'#fff4c2',u,y,2);
+   for(let i=F((off-5)/2)*2;i<=off+w;i+=2){
+     const u=i-off,y=R(Crossings.grade(i));
+     if(a.gaps.some(o=>i>o.x&&i<o.end)){
+       r(c,'#101f37',u,y,2,114);if(i%8===0)r(c,'#335474',u,y+12+i%29,1,24);
+       continue
      }
+     r(c,ink,u,y-1,2,14);
+     r(c,'#a9684a',u,y+3,2,7);r(c,'#dd9356',u,y+3,2,2);
+     if(i%10<2)r(c,'#462c36',u,y+3,3,7);
+     r(c,'#b8bfce',u,y,2,2);r(c,'#fff4c2',u,y,2)
    }
-   rail(F((off-10)/2)*2,off+w+5,null);
-   for(const b of a.forks)if(b.x<off+w&&b.end>off){
-     rail(b.x,b.end,b);
-     const u=b.x-off,v=Crossings.height(b.x,b);
-     r(c,ink,u-2,v,5,53);r(c,'#538d71',u,v,2,53);r(c,'#dfba78',u-1,v+2,1,50)
-   }
+   for(const b of a.forks)if(b.x<off+w&&b.end>off)c.drawImage(highRail(b),b.x-off,0);
    for(const gap of a.gaps)if(gap.x>off&&gap.x<off+w+85){
      const u=gap.x-off,y=Crossings.grade(gap.x);
      for(let j=0;j<4;j++)l(c,gold,u-21+j*6,y+5,u-17+j*6,y+1,2);
@@ -7690,11 +7766,11 @@ const CrossingArt=(()=>{
      }
      islets.set(o.x,b.canvas)
    }
-   c.drawImage(islets.get(o.x),x-40,y-86);
    for(let i=0;i<13;i++){
      const z=(t*80+i*35)%42;
      r(c,i%2?foam:'#9be9da',x+20+z,y+sin(i*24)*(26+z*.48),R(3+rng(10)),1)
    }
+   c.drawImage(islets.get(o.x),x-40,y-86);
  }
  function raft(c,x,y,t){
    d(c,'#082e4299',x,y+6,30,10);
@@ -8887,12 +8963,10 @@ const Runner=(()=>{
     '...#WHHLHHHMD#...',
     '...#LHHLHHMMD#...',
     '...#HHHLHMMMD#...',
-    '...#HHHHMMMMD#...',
     '...#HHLHMMDMD#...',
     '...#HHLMMMDMD#...',
     '..#WLHMMMDDMD#...',
     '..#LHHMMMDDMD#...',
-    '..#LHHMMDDBDD#...',
     '..#HHMMMDDBDD#...',
     '..#HHMMMDDBD#WW#.',
     '..#HHMMDDDB#WLL#.',
@@ -8997,14 +9071,11 @@ const Runner=(()=>{
  function jumps(g,a,w,f){
    const q=a.prompt;
    if(!q||a.hit)return;
-   const o=q.target,ready=q.go,accepted=!!a.queued;
-   const mint='#87f6ce',color=accepted?mint:ready?gold:frost;
-   const from=R(o.launch-a.distance),bonus=o.bonus;
-   const nearEdge=a.forks[0]?.jump===o;
-   // One dotted arc spans the whole obstacle, even a three-piece outcrop.
-   if(!bonus&&from<w&&q.lead<1.02){
-     const dt=o.cue==='tap'?.44:o.cue?.66:f.easy?.86:.75;
-     const length=R(a.velocity*dt),high=o.cue==='tap'?39:o.cue?60:f.easy?59:51;
+   const ready=q.go,color=ready?gold:frost;
+   const from=R(q.target.launch-a.distance);
+   if(from<w&&q.lead<1.02){
+     const dt=f.easy?.81:.75;
+     const length=R(a.velocity*dt),high=f.easy?59:51;
      for(let j=1;j<12;j++){
        const t=j/12,x=R(from+t*length),y=R(207-4*high*t*(1-t));
        if(x<=a.hero+8||x>w)continue;
@@ -9017,24 +9088,22 @@ const Runner=(()=>{
    const width=110, x=cx-width/2;
    plate(g,x,y,width,25,ink);
    if(ready)plate(g,x+2,y+2,width-4,21,color);
-   const fg=ready?ink:bonus?gold:frost;
-   if(accepted){
-     l(g,fg,x+9,y+11,x+13,y+15,2);l(g,fg,x+13,y+15,x+19,y+8,2)
-    }else if(!ready){
+   const fg=ready?ink:frost;
+   if(!ready){
      const u=x+14,v=y+10;
      d(g,fg,u,v,6,6);d(g,ink,u,v,5,5);
      r(g,fg,u,v-3,1,4);r(g,fg,u,v,3,1)
    }else{
      Forest.arrow(g,x+14,y+12,'up',fg)
    }
-   const label=accepted?'ЕСТЬ':ready?'ПРЫГАЙ':bonus?'БОНУС':'ЖДИ';
+   const label=ready?'ПРЫГАЙ':'ЖДИ';
    text(g,label,cx+10,y+(ready?6:4),fg,2);
    if(!ready){
      const t=clamp((1.02-q.lead)/(1.02-q.window),0,1);
      r(g,'#3f5054',x+6,y+20,width-12,2);
      r(g,gold,x+6,y+20,R((width-12)*t),2)
    }
-   if(from>a.hero+10)r(g,color,from-6,nearEdge?180:218,13,3);
+   if(from>a.hero+10)r(g,color,from-6,218,13,3);
  }
  function draw(g,w,f){
   const a=f.chase,b=R(a.distance),t=a.age;
@@ -9080,16 +9149,8 @@ const Runner=(()=>{
   }
   if(a.age<2){
    plate(g,mid-144,57,288,46);text(g,'ОМУЛЬ ВЫШЕЛ НА БЕРЕГ!',mid,64,gold,2);
-   text(g,'ЖЁЛТЫЙ СИГНАЛ · ОДНО НАЖАТИЕ',mid,88,frost)
+   text(g,'ПОДСКАЗКИ НА ПЕРВЫЕ 3 ПРЫЖКА',mid,88,frost)
   }else if(a.age<5){plate(g,mid-81,36,162,20);text(g,'10 М  +1 ОЧКО',mid,42,gold)}
-  else if(a.initial&&pace===1&&a.velocity/a.initial>1.79){
-    plate(g,mid-105,36,210,21);text(g,'ОДИН ПРЫЖОК НА ВСЮ ГРУППУ КАМНЕЙ',mid,43,frost)
-  }
-  else if(a.forks?.some(z=>z.x-b<w+10&&z.x-b>a.hero&&z.x-b-a.hero<a.velocity*1.1)&&a.age<28){plate(g,mid-104,36,208,21);text(g,'ВЕРХНИЙ МОСТ ДАЁТ БОНУС',mid,43,gold)}
-  else if(a.age<(f.easy?14:10)&&a.obstacles.some(o=>o.type===3&&o.x-b>a.hero-30)){
-    plate(g,mid-88,36,176,21);
-    text(g,'ПОД ВЕТКОЙ НЕ ПРЫГАЙ',mid,43,gold)
-  }
   g.restore()
  }
  return {draw,omul,obstacle}
@@ -10335,7 +10396,7 @@ function show(){
     '<p><b>Бревно треснуло?</b> Прыгай за 0,5 с. На прогулке есть 1,2 с.</p>'+
     '<p><b>Штрафы.</b> Падение −5, гибель −10. На прогулке −2 и −5. Штрафы не суммируются.</p>'+
     '<p><b>Ёж.</b> Перепрыгни иглы. Ударь сверху, пока видна стрелка.</p>'+
-    '<p><b>Омуль.</b> Жми один раз на всю группу камней. Высоту подберём сами. Под ветками беги.</p></div></div>':
+    '<p><b>Омуль.</b> Один раз нажми перед группой камней. Под ветками беги. Первые три прыжка — с подсказкой.</p></div></div>':
     won||isBoard?'':
     pause&&gulp?'<p>Омуль догнал «Мир-1».</p>':
     pause&&f.room?.hunt?'<p>«Мир-1» · Время тайника остановлено</p><p>Плыви вверх или вниз. Когда глаз в рамке, '+(touch?'нажми на камеру.':'нажми пробел.')+' Если время выйдет, забег закончится.</p>':
@@ -10343,7 +10404,7 @@ function show(){
     pause&&f.chase?.reveal?'<p>Ёж побеждён. Что там за шум?</p>':
     pause&&f.trip?'<p><b>'+f.trip.name+'</b></p><p>'+f.trip.tip+'</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
-    pause&&f.chase?'<p>Когда загорится «Прыгай», нажми один раз. Герой перепрыгнет всю группу. Под ветками беги. Верхний мост даёт бонус, по нижнему можно просто пробежать.</p>':
+    pause&&f.chase?'<p>Подсказки только на первые три прыжка. Прыгай сразу перед камнями, одной дугой через всю группу. Под ветками беги. Верхний мост даёт бонус.</p>':
     pause?'<p>'+manual+'</p><p><b>'+stages[f.stage]+'.</b> '+hints[f.stage]+'</p>'+magnetTip:
     (f.lastPenalty?'<p class="deduction">−'+f.lastPenalty+' за потерю последнего сердца</p>':'')+
     '<p>'+(f.stage===BOSS?'Начни бой с полными сердцами.':f.stage===1?'Продолжи с последнего буя.':f.stage===RAIL?'Продолжи со станции.':f.stage===RIVER?'Продолжи с причала.':'Продолжи с последнего привала.')+' '+hints[f.stage]+'</p>');
@@ -10787,7 +10848,7 @@ if(window.ResizeObserver)new ResizeObserver(resize).observe($('safe'));
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('#cardPreview'))e.preventDefault()});
 let jumpCue=false;
 function paint(){
-  const cue=!!(f.mode==='playing'&&f.chase?.prompt?.go&&!f.chase.queued&&!f.chase.hit);
+  const cue=!!(f.mode==='playing'&&f.chase?.prompt?.go&&!f.chase.hit);
   if(cue!==jumpCue){jumpCue=cue;$('jump').classList.toggle('jump-cue',cue)}
   if(f.room?.water)cameraButton();
   if(f.mode==='title')Draw.title(ctx,view.width,270,motion.matches?0:clock,party);
