@@ -419,6 +419,25 @@ const Actors = (() => {
     ]);
     if(shine)matrix(x+3,y+1,['.w...','w...w'])
   }
+  // Sitting astride the bird: a bent knee and one tucked boot. The other
+  // leg is on the far side of the saddle and is hidden by the bird's body.
+  function rider(c,x,y,t){
+    const wind=wave(t,2),closed=blink(t);
+    draw(c,x,y,1,1,'rider'+wind+closed,()=>{
+      pack(-10,-16);
+      matrix(-5,-15,[
+        '..aaaaaaa','.aoggggooo','aogyiyygygo','agoyiyynygo',
+        'aonyyygqggo','aonggggnggo','aoDggggnggo','aoDoqognoqo','.aaoooonaa'
+      ]);
+      stroke(-16,-14+wind,-5,-14,'h',3);
+      stroke(-16,-14+wind,-5,-14,'r',2);dot(-16,-14+wind,'i');
+      matrix(-4,-7,['nDDDDDnn','nDttttDDDn','.nDDDDdddD','...nnnDDDn','.....nDdn']);
+      boot(2,-3,true);
+      hikerHead(0,-27,closed,true,wind);
+      matrix(-6,-13,['hrrmmrrrrrrR','RrrrRrrrrRhh']);
+      arm(-4,-10,8,1,true)
+    })
+  }
   function hero(c,x,y,face,t,state='idle',s=1){
     const dance=state==='dance',pose=dance?Math.floor(t*8)%32:0,q=pose%8;
     const run=state==='run', swim=state==='swim', win=state==='win',
@@ -1293,6 +1312,25 @@ const Actors = (() => {
     ]);
     if(shine)matrix(x+3,y+1,['.w...','w...w'])
   }
+  // Sitting astride the bird: a bent knee and one tucked boot. The other
+  // leg is on the far side of the saddle and is hidden by the bird's body.
+  function rider(c,x,y,t){
+    const wind=wave(t,2),closed=blink(t);
+    draw(c,x,y,1,1,'rider'+wind+closed,()=>{
+      pack(-10,-16);
+      matrix(-5,-15,[
+        '..aaaaaaa','.aoggggooo','aogyiyygygo','agoyiyynygo',
+        'aonyyygqggo','aonggggnggo','aoDggggnggo','aoDoqognoqo','.aaoooonaa'
+      ]);
+      stroke(-16,-14+wind,-5,-14,'h',3);
+      stroke(-16,-14+wind,-5,-14,'r',2);dot(-16,-14+wind,'i');
+      matrix(-4,-7,['nDDDDDnn','nDttttDDDn','.nDDDDdddD','...nnnDDDn','.....nDdn']);
+      boot(2,-3,true);
+      hikerHead(0,-27,closed,true,wind);
+      matrix(-6,-13,['hrrmmrrrrrrR','RrrrRrrrrRhh']);
+      arm(-4,-10,8,1,true)
+    })
+  }
   function hero(c,x,y,face,t,state='idle',s=1){
     const dance=state==='dance',pose=dance?Math.floor(t*8)%32:0,q=pose%8;
     const run=state==='run', swim=state==='swim', win=state==='win',
@@ -2103,7 +2141,7 @@ const Actors = (() => {
       ]);
     })
   }
-  return {hero,deer,boar,bear,fish,hedgehog,chef,trophy,basket,curled,hawk,owl,squirrel,lynx,chipmunk};
+  return {hero,rider,deer,boar,bear,fish,hedgehog,chef,trophy,basket,curled,hawk,owl,squirrel,lynx,chipmunk};
 })();
 
 ;
@@ -3067,7 +3105,51 @@ const Falls=(()=>{
       c.restore()
     }
   }
-  return {river,spring}
+  // Three-quarter view of the brink before cutting to the side view.
+  // Rows at the far bank fall much farther than those near the camera.
+  function brink(ctx,top){
+    const paths=[],rng=seed(751);
+    const crest=z=>14-32*z+2.6*sin(z*9);
+    const pal=['#dffff1','#93f7df','#59e2d4','#2bc9c9','#189bb7','#1685a8','#186a91','#15507d'];
+    const point=(z,u)=>{
+      const x=crest(z),dx=(128-78*z)*(1+.036*sin(z*11));
+      return [x+dx*u,top+z*161+(198-z*161)*max(0,u)**2]
+    };
+    for(let i=0;i<162;i++){
+      const z=i/161,at=u=>point(z,u);
+      const h=top+i,x=crest(z);
+      // Each layer covers the one behind it up to the curved free surface.
+      for(let j=0;j<135;j++){
+        const [u,v]=at(j/134);
+        const a=sin(z*91+2*j/134)*.65+sin(z*184)*.52+sin(z*23)*.71;
+        const shade=R(min(7,max(0,2.4+3.1*z+a-2.7*(1-j/134)**6-2*(z<.025))));
+        rect(ctx,pal[shade],u,v,2,4);
+        if(j%6===0&&i%5===1)rect(ctx,'#6bf9e83e',u-1,v,2,2)
+      }
+      if(i%3===0){
+        ribbon(paths,at,-.34,1.04+rng(.72),2,rng,i%9===0?'#e1fff0bf':'#8cfff9ad',i%5?1:2)
+      }
+      rect(ctx,'#95f6e5',x-6+rng(5),h,12+rng(5));
+      rect(ctx,ice,x-3+rng(4),h,4+rng(7))
+    }
+    for(let j=0;j<12;j++){
+      const h=10+rng(26),a=126+rng(10);
+      ribbon(paths,u=>[15+a*u,top+(198+h)*u*u-h*u],0,1.2+rng(.38),1,rng,'#d7ffeea9')
+    }
+    return (c,t)=>{
+      flow(c,paths,t);
+      for(let j=0;j<90;j++){
+        const z=(j*31%97)/97,u=unit(j*.41+t*(1.44+.02*(j%23))),x=crest(z)+u*41-34;
+        rect(c,j%4?glint:ice,x,top+161*z,3+u*(8+j%8),1+j%2)
+      }
+      for(let i=0;i<14;i++){
+        const a=unit(t*.51+i*.37);
+        disk(c,'#b1ffed29',42+(i*61)%130,top+198-47*a,9+R(a*11),7+R(a*11))
+      }
+      splash(c,87,top+196,59,t,true)
+    }
+  }
+  return {river,spring,brink}
 })();
 
 
@@ -3264,7 +3346,7 @@ const Wild=(()=>{
 // Distances in world pixels. Every high bridge can be reached with a running jump.
 const stages=['Тайга','Байкал','Ночной Ольхон','Зимний Аршан','Ёж','Кругобайкалка','Строптивая Ангара'];
 // Pickup art varies by map. The replay still counts one point at each location.
-const foodByStage=['berry','golomyanka','buuza','cheburek',null,'pie','smoked'];
+const foodByStage=['berry','golomyanka','buuza','cheburek',null,'ingot','smoked'];
 const BOSS=4,RAIL=5,RIVER=6;
 // Map IDs identify scenery, music and physics. The route sets the displayed order.
 const OLD_ORDER=[0,1,3,2,BOSS],STAGE_ORDER=[0,1,3,2,RAIL,RIVER,BOSS];
@@ -3466,7 +3548,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=26;
+const RULES_VERSION=27;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -3971,7 +4053,7 @@ const Trails=(()=>{
 ;
 // The same deterministic rules run locally and during league playback.
 const Outings=(()=>{
-  const {min,max,abs,round,sin,PI}=Math;
+  const {min,max,abs,round,sin,PI,floor:F}=Math;
   const finds=['tea','nuts','bees','tiny','golden'];
   const labels={tea:'Чай · еда ×2 на 10 с',nuts:'Орехи · прыгай для выстрела',bees:'Пчёлы · защита от двух ударов',
     tiny:'Поганка · крошка на 6 с',golden:'Золотая бууза +30'};
@@ -4023,6 +4105,7 @@ const Outings=(()=>{
           o.golden=true;
           if(g.version>=26){
             o.x=o.home=3786;o.y=181;
+            if(g.version>=27)Object.assign(o,{x:3734,home:3734,y:156,phase:0,face:1,gull:true});
             a.owlAt=o.home
           }
         }
@@ -4138,7 +4221,7 @@ const Outings=(()=>{
     }
   }
   // Optional detours use the same jump button. The main trail stays frozen.
-  const names={tree:'Над тайгой',fish:'Переправа',cave:'Грот Байкала',pan:'С ветерком',owl:'Крылья Ольхона'};
+  const names={tree:'Над тайгой',fish:'Переправа',cave:'Грот Байкала',pan:'С ветерком',owl:'Полёт на чайке-необычайке'};
   const tips={tree:'Прыгай по верхушкам',fish:'Прыгай по омулям',cave:'Плыви за огоньками',pan:'Влево · тормоз   Вверх · прыжок',owl:'Нажимай прыжок для взмаха'};
   function begin(g,kind,sound){
     const r=g.trip={kind,x:54,y:172,vx:0,vy:0,age:0,floor:false,held:true,safe:0,earned:0,items:[],
@@ -4177,6 +4260,19 @@ const Outings=(()=>{
       for(const x of [1190,1990]){
         r.pads.push({x,y:slope(x),w:48});
         for(let j=-2;j<=2;j++)item(x+106+j*34,74+9*j*j,'cheburek',3)
+      }
+    }else if(g.version>=27){
+      // Clearance is measured from the rider's hat to the gull's belly.
+      // Varied spacings, sheltered arches, isolated ledges and two low gates in succession.
+      r.end=2560;r.y=140;r.tip='Жми прыжок для взмаха · не задень скалы';
+      const route=[[395,151,0,1],[628,105,1,0],[828,112,1,1],[1090,182,1,1],
+        [1296,161,1,0],[1495,98,1,1],[1766,156,1,1],[1945,189,0,1],[2180,128,1,1],[2370,115,1,1]];
+      for(const [j,[x,y,base,top]] of route.entries()){
+        const gap=(g.easy?46:32)+(j<3?9:0);
+        r.hazards.push({x,type:'arch',ceiling:top?y-29-gap:0,floor:base?y+10+gap:270});
+        const prev=j?route[j-1][1]:140;
+        item(x-98,(prev+y)*.5-10,'buuza',2);item(x,y-10,'buuza',2);
+        if(j%3===0)item(x+46,y-10,'buuza',2)
       }
     }else{
       r.end=2560;r.y=145;
@@ -4249,6 +4345,20 @@ const Outings=(()=>{
     }
     if(r.y>(fish?223:263))return 'fall'
   }
+  // The pointed rock widens below its tip. Share its outline with the art
+  // so clipping the corner of the rectangular sprite is not a collision.
+  function rockRadius(depth,id){
+    return min(59,1+F(Math.sqrt(depth)*1.84+depth*(.18+(id%5)*.021)));
+  }
+  function clipRock(o,x,y){
+    const dx=abs(o.x-x);
+    if(dx>80)return false;
+    for(const [w,top,bottom] of [[8,26,0],[16,5,9]]){
+      const depth=max(o.ceiling-y+top,y+bottom-o.floor);
+      if(depth>=0&&dx<=w+rockRadius(depth,o.x))return true
+    }
+    return false
+  }
   function ride(g,r,k,dt,sound){
     const pan=r.kind==='pan';
     if(pan){
@@ -4269,6 +4379,17 @@ const Outings=(()=>{
       r.vy=toward(r.vy,k.up?-112:k.down?112:0,dt*510);
       r.x=max(30,r.x+dt*r.vx);r.y=clamp(r.y+dt*r.vy,69,219)
     }else{
+      if(g.version>=27){
+        r.vx=g.easy?118:140;
+        if(k.up&&!r.held){r.vy=g.easy?-119:-131;sound('wings')}
+        r.vy=min(176,r.vy+dt*(g.easy?282:328));
+        r.x+=r.vx*dt;r.y+=r.vy*dt;
+        if(r.y<50){r.y=50;r.vy=0}
+        if(r.y>=232||r.hazards.some(o=>clipRock(o,r.x,r.y))){
+          sound('hit');sound('wings');return 'fall'
+        }
+        return
+      }
       r.vx=g.easy?130:152;
       if(k.up&&!r.held){r.vy=-147;sound('wings')}
       r.vy=min(176,r.vy+dt*326);
@@ -4354,7 +4475,7 @@ const Outings=(()=>{
     return r.result==='won'?2:r.result==='crash'?1.78:1.26
   }
   const dive={edge:64,takeoff:.44,splash:1.13};
-  return {setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength,dive}
+  return {setup,begin,step,land,launch,tick,camp,spill,bite,slope,exitLength,dive,rockRadius}
 })();
 
 ;
@@ -4401,6 +4522,8 @@ const Crossings=(()=>{
           const rush=x===4820,pace=(149+34*x/g.end)*(g.easy?.82:1);
           return {x,rush,impact:275/(pace+(rush?5:44))+(rush?.12:0)}
         });
+        if(g.version>=27)a.falls=a.falls.flatMap(({x,rush,impact})=>
+          [0,1,2].map(i=>({x:x+i*36,rush,group:x,index:i,impact:impact+i*(rush?.30:.145)})));
       }
       for(const [x,len] of [[2950,44],[5320,55],[6970,51],[7710,56],[8810,58]]){
         const end=x+(g.version>=24&&x===5320?(g.easy?100:125):g.easy?len-12:len);
@@ -4513,18 +4636,18 @@ const Crossings=(()=>{
     const ahead=a.gaps.find(b=>b.end>=u);
     const gap=ahead&&u>=ahead.x;
     const lessons=rail?[[1430,'Перепрыгни камень'],[2130,'Прыжком на верхний путь'],[2950,'Разрыв рельсов · прыгай'],[3720,'Встречная вагонетка'],...(a.falls?[]:[[4820,'Смотри вверх · камнепад']])]:
-      [[1120,'Обойди камень сверху или снизу'],[1860,'Бревно · перепрыгни'],[2540,g.version>=25?'Сверься с плотом · прыгай у стрелки':'С края прыгай на второй плот'],[3060,'Обойди водоворот']];
+      [[1120,'Обойди камень сверху или снизу'],[1860,'Бревно · перепрыгни'],[2540,g.version>=25?'Прыгни на второй плот у пены':'С края прыгай на второй плот'],[3060,'Обойди водоворот']];
     const lesson=lessons.find(([pos])=>pos>u+15&&pos-u<min(480,max(280,p.vx*2.35)));
     a.warning=lesson?lesson[1]:null;
     if(rail){
       if(a.falls){
         if(u>=5055&&u<5310)a.warning='Разрыв · разгон и прыжок';
         for(const o of a.falls){
-          const dist=o.x-u;
+          const dist=(o.group??o.x)-u;
           if(dist>394||o.broken||(!o.age&&dist<0))continue;
-          if(dist>0&&o.age<o.impact+.39)a.warning=o.rush?'Камнепад · держи вправо':'Камнепад · держи влево';
+          if(o.x>u&&o.age<o.impact+.39)a.warning=o.rush?'Камнепад · держи вправо':'Камнепад · держи влево';
           if(dist>275)continue;
-          if(!o.age)sound('breakLog');
+          if(!o.age&&!o.index)sound('breakLog');
           o.age+=dt;
           const ground=grade(o.x);
           o.y=ground*clamp(1+(o.age-o.impact)/.68,0,1)**2;
@@ -4565,7 +4688,7 @@ const Crossings=(()=>{
       if(g.version>=25){
         if(a.settle&&(a.settle.time-=dt)<=0)a.settle=null;
         if(!a.air&&ahead&&ahead.x-u<max(246,p.vx*1.48)&&ahead.x-u>0)
-          a.warning=ahead.lane<0?'Плот выше · прыгай у стрелки':'Плот ниже · прыгай у стрелки';
+          a.warning=ahead.lane<0?'Плот выше · прыгай у пены':'Плот ниже · прыгай у пены';
         const miss=()=>{
           p.y=stream(u)+p.lane;p.floor=false;
           a.sink=.48;a.flash=.3;a.splash=.5;a.warning='Мимо плота!';
@@ -4809,7 +4932,21 @@ function adventure(sound=()=>{},customOrder=null){
     burst(p.x,p.y,'gold',12);addCombo(p.x,p.y);
     Outings.begin(g,'owl',sound)
   }
+  // Independent, low figure eight over the bank. Only descending feet can land.
+  function gull(a,p,dt,prev){
+    const old=a.y;
+    a.phase+=dt*1.41;
+    a.x=a.home+40*sin(a.phase);
+    a.y=156+10*sin(2*a.phase);
+    a.face=Math.cos(a.phase)>=0?1:-1;
+    if(p.floor||p.vy<=0||p.knock>0||abs(a.x-p.x)>22||prev>old||p.y<a.y)return;
+    a.dead=true;g.outing.owl=true;g.owls++;
+    p.y=a.y;p.vy=0;p.ride=null;p.cut=false;p.buffer=p.coyote=0;
+    burst(p.x,p.y,'gold',12);
+    Outings.begin(g,'owl',sound)
+  }
   function owl(a,p,dt,prev){
+    if(a.gull)return gull(a,p,dt,prev);
     if(g.version>=26&&a.golden)return liftOwl(a,p,dt);
     const oldY=a.y;
     if(a.departing){
@@ -5695,7 +5832,7 @@ const Draw=(()=>{
   const pigment={'#':'#182130',3:'#8f371d',4:'#b85a24',5:'#df8120',6:'#ffbd2b',7:'#ffe25a',8:'#fff4ad',W:'#ffffff',R:'#b51b37',B:'#ff4737',G:'#9fe449',g:'#4b8e3c',
     E:'#efbf7b',A:'#bc723b',C:'#723521',Q:'#fff2d6',P:'#ffccda',L:'#c496de',J:'#866bc1',T:'#74ffe5',U:'#20bbbf',D:'#14628a'};
   function item(g,x,y,kind,t=0){
-    if(kind==='pie'||kind==='smoked')return CrossingArt.meal(g,x,y,kind);
+    if(kind==='ingot'||kind==='smoked')return CrossingArt.meal(g,x,y,kind);
     if(kind==='pot')return Outdoor.pot(g,x,y);
     if(kind==='camera'){
       rect(g,ink,x-8,y-5,16,11);rect(g,ink,x-4,y-8,8,4);
@@ -5889,7 +6026,7 @@ const Draw=(()=>{
     const intro=['Прыгай на зверей сверху','Лови голомянок · бери жёлтые баллоны','Собирай буузы · берегись сов','Собирай чебуреки · берегись льда'][f.stage];
     const tip=f.ride?f.ride.warning||(f.age<4?(f.ride.rail?'Влево тормози · вправо разгоняйся':'Вверх и вниз управляй плотом'):''):'';
     const invite=f.outing?.owlAt&&!f.outing.owl&&f.player.x>f.outing.owlAt-155&&f.player.x<=f.outing.owlAt+120;
-    const line=invite?'Прыгни рядом с золотой совой':f.ride?(f.ride.warning||(f.toastTime>0?f.toast:tip)):f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
+    const line=invite?'Запрыгни на спину чайке':f.ride?(f.ride.warning||(f.toastTime>0?f.toast:tip)):f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
     if(!line&&f.rewardNote&&!f.arrival)Outdoor.reward(g,f,w);
     if(line){const size=line.length*6+18,top=f.stage===1?53:38;plate(g,R((w-size)/2),top,size,17,'#08242bec');text(g,line,w*.5,top+5)}
     if(pad)g.restore()
@@ -5988,6 +6125,10 @@ const Draw=(()=>{
       const x=R(a.x)-offset,y=R(a.y);
       if(water||a.kind==='owl'||a.kind==='hawk'){
         if(water)Actors.fish(g,x,y,-1,t,a.kind);
+        else if(a.gull){
+          Excursion.gull(g,x,y,a.face,t);
+          if(sin(t*4)>0)spark(g,x-a.face*17,y-5,2,amber)
+        }
         else if(a.kind==='hawk')Actors.hawk(g,x,y,-1,t,a.dive>0);
         else {
           const golden=a.golden&&!f.outing.owl;
@@ -6101,6 +6242,170 @@ const Draw=(()=>{
     }
   }
   return {title,world,text,plate,heart,berry,item,lodge,spark,confetti,camera}
+})();
+
+;
+// The same profile and saddle anchor are used on the bank and in flight.
+const Excursion=(()=>{
+ const {rect:r,line:l,disk:d,seed,surface,grad}=Forest;
+ const {abs,sin,cos,floor:F,round:R,max,min,PI}=Math;
+ const ink='#0b1831',rim='#fff6d0',snow='#fffef4',blue='#899ec0',sky='#c7e6ea';
+ const body=[
+ '                              ######',
+ '                            ##WWWWWW##',
+ '                           #WWWWWWWWWW#',
+ '                          #WWWWWYY#YWW#',
+ '                          #WWWWWY##YWW#ggggg#',
+ '                          #WWWWWWYYWW#yyyyyyyo#',
+ '                        ##WSWWWWWWWWW#ooooorr#',
+ '####           #########SSSWWWWWWWWWW#',
+ ' #WWSSS###  ###SSSSSSSSSSSWWWWWWWWWW#',
+ '  #WWWWWSSSSSSSSSWWWWWWWWWWWWWWWWWW#',
+ '   #SSSSSSSSSSSSSWWWWWWWWWWWWWWWWWW#',
+ '  #SSBBBSSSSSSSSSWWWWWWWWWWWWWWWWW#',
+ ' #BB#####BSSSSSWWWWWWWWWWWWWWWWWW#',
+ ' ##     ##BBSSSSWWWWWWWWWWWWWWWSS#',
+ '          ###BBSSSSWWWWWWWWWWSSS#',
+ '             ##BBBSSSSSSSSSSSBB#',
+ '               ###BBBBBBBBBBB##',
+ '                  ###########'
+ ];
+ const palette={'#':ink,W:snow,S:sky,B:blue,y:'#ffac25',o:'#d55a26',Y:'#ffe583',g:'#ffdb5b',r:'#ea4826'};
+ const frames=new Map();
+ function wing(f,far){
+   // Outline, flight feathers and coverts share three hand-keyed poses.
+   // Scan-convert at native resolution, leaving the breast side unoutlined.
+   const u=surface(74,58);
+   u.translate(37,29);
+   const p=Math.abs(f)/4,sign=f<0?-1:1;
+   const shade=far?'#586e98':'#7390b0',mid=far?'#839cbf':'#a2c2d7',soft=far?'#b9d1e4':sky;
+   const lead=far?'#d7e3ed':snow;
+   function poly(color,pts){
+     const nodes=pts.map(([x,y,a,b,z,v])=>{
+       if(a!=null){x+=((sign<0?a:z)-x)*p;y+=((sign<0?b:v)-y)*p}
+       return [R(far?-x*.72-2:x),R(far?y*.92-3:y)]
+     });
+     const ys=nodes.map(n=>n[1]);
+     for(let j=min(...ys);j<max(...ys);j++){
+       const row=[];
+       nodes.forEach(([x,y],i)=>{
+         const [a,b]=nodes[(i+1)%nodes.length];
+         if((y<=j)!==(b<=j))row.push(R(x+(a-x)*(j+.5-y)/(b-y)))
+       });
+       row.sort((a,b)=>a-b);
+       for(let i=1;i<row.length;i+=2)r(u,color,row[i-1],j,max(1,row[i]-row[i-1]))
+     }
+   }
+   const root=[6,1],wrist=[-10,0,-10,-14,-9,7],tip=[-31,7,-27,-22,-25,26];
+   poly(ink,[[6,0],[-4,-2,-4,-6,-5,2],[-13,-1,-11,-16,-11,6],[-24,2,-20,-22,-20,16],
+     [-33,7,-29,-23,-27,28],[-31,9,-28,-20,-24,28],[-24,9,-22,-16,-19,23],
+     [-23,11,-22,-14,-18,24],[-17,10,-16,-10,-13,20],[-16,11,-17,-8,-12,21],
+     [-11,10,-12,-5,-9,17],[-10,11,-12,-3,-8,18],[-3,9,-6,5,-2,13],[3,7],[6,4]]);
+   poly('#293857',[root,wrist,[-24,3,-20,-21,-19,16],tip,[-24,8,-23,-17,-21,23],
+     [-19,9,-19,-12,-17,22],[-13,9,-13,-5,-11,18],[3,6]]);
+   poly(shade,[root,wrist,[-24,3,-20,-21,-19,16],[-20,6,-18,-17,-16,19],
+     [-23,8,-21,-15,-19,22],[-17,8,-16,-11,-14,19],[-21,10,-20,-13,-17,22],
+     [-13,9,-14,-7,-12,18],[-15,10,-16,-8,-12,19],[-9,9,-11,-2,-7,16],
+     [-10,10,-11,-1,-7,16],[-1,8,-4,6,0,10],[4,6]]);
+   poly(mid,[root,wrist,[-22,3,-19,-20,-18,16],[-16,5,-15,-14,-14,14],
+     [-19,8,-16,-12,-16,18],[-13,7,-13,-9,-11,16],[-14,9,-13,-7,-11,17],
+     [-8,7,-10,-3,-6,13],[-9,9,-9,0,-6,14],[-1,8,-3,6,0,10],[5,6]]);
+   poly(soft,[[7,1],[-3,-1,-4,-8,-5,3],[-13,0,-11,-15,-10,7],[-22,3,-20,-21,-19,16],
+     [-16,4,-15,-15,-13,13],[-17,6,-15,-13,-14,16],[-10,5,-10,-8,-8,12],
+     [-11,7,-11,-6,-8,13],[-4,5,-6,0,-3,9],[-4,7,-6,1,-2,10],[3,7,2,6,4,8],[7,4]]);
+   poly(lead,[[7,0],[-3,-1,-4,-8,-5,3],[-13,0,-11,-15,-10,7],[-23,3,-20,-21,-19,16],
+     [-13,2,-12,-13,-9,9],[-4,2,-5,-5,-3,5],[-5,4,-6,-4,-3,7],[2,3,1,1,3,4],[5,5],[8,4],[8,2]]);
+   for(const [x,y,a,b,z,v] of [[-28,6,-24,-20,-23,23],[-25,7,-22,-17,-20,21]]){
+     const k=R(x+(sign<0?a-x:z-x)*p),h=R(y+(sign<0?b-y:v-y)*p);
+     r(u,far?blue:rim,far?-2-k*.72:k,far?h*.92-3:h,2,1)
+   }
+   if(!far){
+     // Round the shoulder into the bird's white breast.
+     r(u,snow,4,0,3,5);r(u,snow,3,2,2,2);
+     r(u,sky,1,6,4);r(u,sky,-1,7,3)
+   }
+   return u.canvas
+ }
+ function gull(c,x,y,face,t,rider=false){
+   const f=R(sin(9.4*t)*4);
+   if(!frames.has(f)){
+     const u=surface(74,58);
+     u.drawImage(wing(f,true),0,0);
+     body.forEach((row,i)=>[...row].forEach((ch,j)=>{if(palette[ch])r(u,palette[ch],j+15,i+21)}));
+     frames.set(f,[u.canvas,wing(f,false)])
+   }
+   const [back,front]=frames.get(f);
+   c.save();c.translate(R(x),R(y));c.scale(face,1);
+   c.drawImage(back,-37,-29);
+   if(rider)Actors.rider(c,-3,6,t);
+   c.drawImage(front,-37,-29);
+   c.restore()
+ }
+ // Olkhon basalt. These are solid, tapering outcrops in the foreground.
+ // The water is drawn in the background only, before any of the rock faces.
+ const spires=new Map();
+ function cliff(c,x,y,side,id){
+   const key=id*2+(side===1?1:0);
+   if(!spires.has(key)){
+     const u=surface(134,270),rng=seed(301+key*173);
+     const tilt=(rng()-.5)*.49;
+     for(let i=0;i<270;i++){
+       const half=Outings.rockRadius(i,id),ox=67+R(tilt*min(i,49)*.6);
+       const f=min(i/60,1);
+       const left=ox-half+R(f*(3*sin(i*.18+key)+5*sin(i*.05)+i%17*.17)+rng(.81));
+       const right=ox+half-R(f*(3.3*cos(i*.13+key)+4*sin(i*.07)+i%27*.12)+rng(.72)),w=right-left+1;
+       const seam=R(ox+half*(.34*sin(i*.04+key)+.14*sin(i*.14))+.7*sin(i*.46));
+       const cut=R(left+(seam-left)*(.4+.24*sin(i*.068+key)));
+       const cleft=R(seam+(right-seam)*(.65+.2*sin(i*.073)));
+       const dark=i>59&&cos(i*.125+key)>.32;
+       r(u,ink,left-1,i,w+2);
+       r(u,dark?'#1a2241':'#202d52',left,i,w);
+       r(u,dark?'#28365e':'#334574',seam,i,cleft-seam);
+       r(u,dark?'#455b83':'#516a98',left,i,seam-left);
+       r(u,dark?'#5c78a2':'#82a3c4',left,i,cut-left);
+       r(u,i<12?'#fff5cd':'#b8e4ed',left,i,1+Number(i>8&&rng()<.35));
+       if(i>10&&i%23<3)r(u,'#7185a6',left+1,i,1+R(w*.12));
+       if(i<12)r(u,i<4?'#fff6ba':'#f1af61',left,i,1+R(w*.6*(1-i/12)));
+       if(i>10&&rng()<.76)r(u,'#182742',seam,i,1);
+       if(i>9&&rng()<.39)r(u,'#aec6d1',cut,i,1,2);
+     }
+     for(let j=0;j<28;j++){
+       const a=R(14+rng(181)),w=Outings.rockRadius(a,id),s=rng()<.5?1:-1;
+       let u0=67+R(s*w*(.36+rng(.41))),v=a;
+       for(let i=0;i<w*.37;i++){
+         const k=R(rng(1.7));
+         r(u,s===1?'#111932':'#2e4266',u0,v,2,2);
+         if(i%3===1)r(u,s===1?'#445986':'#8cb4d3',u0-1,v+2,1,1);
+         v+=k;u0-=s
+       }
+     }
+     // Deepen the foot of the crag with angular scree, lit by the moon.
+     for(let j=0;j<11;j++){
+       const a=R(49+rng(136)),s=j%2?1:-1,span=Outings.rockRadius(a,id);
+       const p=67+R(s*span*.61),n=R(8+rng(22));
+       for(let i=0;i<n;i++){
+         const h=F(i*.56)+1,b=p+R(s*i*.18);
+         r(u,'#0e1a34',b-h,a+i,h*2+1);
+         r(u,'#26375a',b-h,a+i,h);
+         r(u,'#51698c',b-h,a+i,1)
+       }
+     }
+     spires.set(key,u.canvas)
+   }
+   c.save();c.translate(x,y);c.scale(1,side);c.drawImage(spires.get(key),-67,0);c.restore()
+ }
+ function arch(c,x,o){
+   if(o.ceiling)cliff(c,x,o.ceiling,-1,o.x);
+   if(o.floor<270)cliff(c,x,o.floor,1,o.x)
+ }
+ function lake(c,w,t,off){
+   grad(c,w,236,270,[35,88,131],[11,28,60]);
+   for(let j=0;j<75;j++){
+     const x=((j*77-off*.42+t*6)%w+w)%w;
+     r(c,j%4?'#78b6df5e':sky,x,236+j*61%32,2+(j%15)*(.72+.26*sin(t*3+j)))
+   }
+ }
+ return {gull,arch,lake}
 })();
 
 ;
@@ -6393,6 +6698,7 @@ const Outdoor=(()=>{
        bluffs=u.canvas
      }
      for(let u=-R((off+1600)*.62)%800;u<w;u+=800)c.drawImage(bluffs,u,190);
+     Excursion.lake(c,w,t,off);
    }else{
      Forest.sky(c,w,270,off,t);
      if(tree){
@@ -6453,7 +6759,7 @@ const Outdoor=(()=>{
      }
    }
    for(const a of q.hazards){
-     const u=R(a.x)-off;if(u< -45||u>w+45)continue;
+     const u=R(a.x)-off;if(u< -72||u>w+72)continue;
      if(pan){
        const v=Outings.slope(a.x);
        if(a.type==='stone')roc(c,u,v-12,2);
@@ -6462,7 +6768,8 @@ const Outdoor=(()=>{
          for(let j=0;j<4;j++){r(c,'#6d403d',u-9+5*j,v-22,5,22);r(c,'#b67145',u-9+5*j,v-21,2,18)}
          d(c,'#c7eafa',u,v-24,13,5);d(c,cream,u,v-26,12,3);
        }
-     }else if(a.type==='bat'){
+     }else if(a.type==='arch')Excursion.arch(c,u,a);
+     else if(a.type==='bat'){
        for(const s of [-1,1]){
          const h=R(sin(t*17)*6);
          for(let j=0;j<13;j++)r(c,'#231d43',u+j*s,a.y-6+h*j/12,1,11-j*.65);
@@ -6498,7 +6805,14 @@ const Outdoor=(()=>{
        Actors.hero(c,x,y-6,1,t,'jump');skillet(c,x,y)
      }
    }else if(owl){
-     Actors.owl(c,x,y+15,1,t,false,true,2);Actors.hero(c,x,y-13,1,t,'jump')
+     const slip=q.result==='fall'?q.fade:0;
+     if(slip){
+       const bx=x-R(126*slip),by=R(q.y-144*slip);
+       Excursion.gull(c,bx,by,-1,t);
+       for(let j=0;j<7&&slip<.55;j++)spark(c,x+cos(j*8)*slip*61,q.y-15+sin(j*8)*slip*63,2,gold)
+     }
+     if(slip)Actors.hero(c,x,y,1,t,'scared');
+     else Excursion.gull(c,x,y,1,t,true)
    }else if(fish&&win){
      plunge(c,q.end-off,y,q.fade,t)
    }else if(fish&&q.result==='fall'){
@@ -6508,12 +6822,14 @@ const Outdoor=(()=>{
    const top=(g.insets?.top||0)+8;
    plate(c,8+(g.insets?.left||0),top,64,20,ink);
    text(c,'+'+q.earned,40+(g.insets?.left||0),top+7,gold);
-   plate(c,w/2-68,top,136,21,ink);text(c,q.name,w/2,top+4,cream);
+   const half=owl?82:68;
+   plate(c,w/2-half,top,2*half,21,ink);text(c,q.name,w/2,top+4,cream);
    r(c,'#36535c',w/2-58,top+15,116,3);r(c,mint,w/2-58,top+15,116*q.x/q.end,3);
-   if(owl)for(let j=0;j<(g.easy?4:3);j++)Draw.heart(c,13+(g.insets?.left||0)+j*12,top+23,j>=(q.bump||0));
+
    let hint=q.age<2.8?q.tip:'';
-   if(lead>1.3)hint=({pan:'С Аршана на сковородке',owl:'Золотая сова подхватила тебя',tree:'Перо поднимает над лесом',fish:'Впереди Байкал',cave:'Под берегом открылся грот'})[k];
-   if(q.result)hint=win?(fish?'Переправа +30':''):(q.result==='crash'?'В сугроб!':fish?'Ныряем!':'');
+   if(lead>1.3)hint=({pan:'С Аршана на сковородке',owl:'Над Байкалом на чайке',tree:'Перо поднимает над лесом',fish:'Впереди Байкал',cave:'Под берегом открылся грот'})[k];
+   if(owl&&q.result==='fall')hint='Конец полёта · +'+q.earned;
+   else if(q.result)hint=win?(fish?'Переправа +30':''):(q.result==='crash'?'В сугроб!':fish?'Ныряем!':'');
    if(hint){
      const h=hint.length*6+15;plate(c,(w-h)/2,top+25,h,16,ink);text(c,hint,w/2,top+30,cream)
    }
@@ -6568,19 +6884,224 @@ const Outdoor=(()=>{
 })();
 
 ;
+// River features drawn in the raft camera. Static stone, timber and water
+// depths are cached. Ripples, mist and foam stay on the native pixel grid.
+const Rapids=(()=>{
+ const {surface,seed,rect:r,line:l,disk:d,pine,grad}=Forest;
+ const {abs,sin,cos,min,max,round:R,floor:F,PI}=Math;
+ const ink='#102637',cream='#fff0c1',spray='#e4fff5',mint='#84e7cf',light='#9efded';
+ const wrap=u=>u-F(u);
+ const docks=new Map(),rocks=new Map(),chutes=new Map();
+ function post(c,x,y,rope){
+   r(c,ink,x-3,y-11,7,13);r(c,'#80402a',x-2,y-10,5,11);
+   r(c,'#e88d47',x-2,y-10,2,10);
+   d(c,ink,x,y-11,4,2);d(c,'#f1ae61',x,y-11,3,1);r(c,cream,x-2,y-12,4);
+   if(rope)for(let j of [-7,-5]){r(c,'#553437',x-3,y+j,7,2);r(c,'#ffe0a2',x-3,y+j,6)}
+ }
+ function dock(c,x,y,t,id){
+   x=R(x);y=R(y);
+   if(!docks.has(id)){
+     const q=surface(90,91),rng=seed(301+id*57);
+     q.translate(45,68);
+     d(q,'#0e334680',1,5,35,12);
+     for(const a of [-27,27,-10,10])post(q,a,12);
+     function deck(a,b,w,h){
+       r(q,ink,a-2,b-2,w+4,h+8);
+       r(q,'#633331',a,b+h,w,4);r(q,'#bd6139',a,b+h,w,2);
+       for(let j=0;j<w;j+=6){
+         const u=a+j,v=b+R(rng(1));
+         r(q,'#7b3d2c',u,v,6,h);r(q,j%12?'#cc773e':'#df9051',u,v,5,h);
+         r(q,'#ffb24e',u,v,5,2);r(q,'#ffd382',u,v,1,h-1);
+         r(q,'#9b4d2e',u+2,v+3+rng(3),1,rng(h*.36)+1);
+         r(q,ink,u+2,v+h-3);r(q,'#ffe3a2',u+2,v+h-2)
+       }
+     }
+     deck(-12,-38,24,31);deck(-30,-12,60,17);
+     for(const side of [-1,1]){
+       post(q,side*14,-27,true);
+       for(let j=0;j<20;j++){
+         const v=-33+21*j/20+3*sin(j*PI/20),u=(14+j*.7)*side;
+         r(q,'#452e2c',u,v,2,3);r(q,'#efcb8d',u,v,2)
+       }
+       post(q,side*27,-8,true);post(q,side*27,9,true)
+     }
+     // Lifebuoy and mooring rope.
+     d(q,ink,9,7,6,6);d(q,'#fa572f',9,7,5,5);
+     r(q,cream,8,2,3,11);r(q,cream,4,6,11,3);d(q,'#773c2b',9,7,3);
+     d(q,ink,-15,2,7,3);d(q,'#ffe4a3',-15,1,6,3);d(q,'#9f4f29',-15,1,4,2);r(q,'#fff0ae',-18,0,6);
+     r(q,ink,-20,-42,3,39);r(q,'#ffcb71',-19,-41,1,37);d(q,'#ffcd50',-19,-42,2);
+     // Warm checkpoint light.
+     post(q,19,-4);r(q,ink,15,-26,9,11);r(q,'#ed7829',16,-25,7,9);r(q,cream,17,-24,5,6);
+     r(q,'#713938',14,-28,11,3);r(q,'#ff9840',16,-29,7,2);
+     for(let j=0;j<4;j++)d(q,'#ffc03817',19,-21,6+j*3);
+     docks.set(id,q.canvas)
+   }
+   for(let j=0;j<14;j++)r(c,j%3?'#3b3d4d74':'#ffb65295',x+sin(j*3+t)*28,y+14+j,3+j%7);
+   c.drawImage(docks.get(id),x-45,y-68);
+   for(let j=0;j<19;j++){
+     const v=y-40+R(sin(j*.32-t*5)*1.3);
+     r(c,ink,x-17+j,v,1,12);r(c,'#ea4724',x-17+j,v+1,1,10);
+     r(c,'#ffad31',x-17+j,v+1,1,5);if(j<13)r(c,cream,x-17+j,v+1)
+   }
+   for(let j=0;j<12;j++)r(c,j%2?mint:spray,x-28+j*5,y+14+sin(t*5+j),1+j%4)
+ }
+ function eddy(c,x,y,t){
+   // Concave funnel. Broken foam ridges spiral in as the throat narrows.
+   const colors=['#389f9f','#268695','#227585','#135776','#184563','#102e51','#0a1c37','#071326'];
+   for(let j=0;j<8;j++){
+     const a=35-4*j;
+     d(c,colors[j],x,y+j*.48,a,R(a*.67));
+   }
+   for(let k=0;k<4;k++){
+     for(let j=0;j<58;j++){
+       const z=j/58,a=.5*PI*k+t*2.35+z*4.8,rad=36-30*z+2*sin(12*z+2*k+t*4);
+       const u=x+cos(a)*rad,v=y+sin(a)*rad*.67+4*z;
+       if(j<54)r(c,j<16?'#4ed9c3':j<37?'#2a9fb1':'#236087',u,v,3,2);
+       if(sin(j*.36-t*6+k)>.02)r(c,j<16?spray:j<37?'#90f4df':'#4893b4',u-1,v-1,2+(j%8===0),1)
+     }
+   }
+   for(let i=0;i<38;i++){
+     const z=wrap(t*.57+i*.612),a=t*3+i*8+z*2.3,rad=43-36*z;
+     r(c,z<.63?spray:'#70cbd0',x+rad*cos(a),y+rad*.67*sin(a)+4*z,1+(i%4===0),i%7===0?2:1)
+   }
+ }
+ function rock(c,x,y,t,id,stone){
+   if(!rocks.has(id)){
+     const q=surface(60,49),rng=seed(id*3);
+     q.translate(30,31);d(q,'#0d3145',0,2,22,10);
+     stone(q,-11,4,10,14);stone(q,8,6,12,16);stone(q,-2,4,14,24+R(rng(5)));
+     for(let i=0;i<14;i++){
+       const u=R(rng(17))-10,v=R(-18+rng(12));
+       r(q,i%3?'#354861':'#c3a08b',u,v,1+rng(3),2)
+     }
+     stone(q,-14,9,6,8);stone(q,7,10,9,9);stone(q,17,7,5,7);
+     rocks.set(id,q.canvas)
+   }
+   d(c,'#105371',x+3,y+5,23,11);c.drawImage(rocks.get(id),x-30,y-31);
+   for(let i=0;i<42;i++){
+     const a=wrap(t*1.28+i*.719),side=i%2?1:-1;
+     const u=x-22*cos(a*PI)+max(0,a-.6)*66;
+     const v=y+5+side*(4+sin(a*2.62)*9+i%3)+sin(i*4+t*6);
+     r(c,i%3?spray:mint,u,v,1+i%6,1+i%2);
+     if(i%3===0)r(c,spray,x-22+13*a,y+1-29*a*(1-a)+i%7,2,2)
+   }
+ }
+ function rapids(c,b,off,t){
+   const u=b.x-off,w=b.end-b.x,y=R(Crossings.stream(b.x)),start=b.launch-off;
+   const key=b.x+':'+w;
+   if(!chutes.has(key)){
+     const q=surface(w+46,162),rng=seed(b.x);
+     for(let i=-74;i<=74;i++){
+       const a=R(sin(i*.17)*4+sin(i*.51)*2+rng(3)),v=i+81;
+       r(q,'#359f9a',18+a,v,w+9);
+       r(q,'#176584',21+a,v,w+1);
+       r(q,'#0e4867',22+a,v,w*.52+sin(i*.1)*9);
+       r(q,'#368ea0',20+a+w*.52+rng(10),v,w*.4);
+       if(i%3)r(q,'#174f76',22+a+rng(w*.55),v,6+rng(w*.37));
+       for(const j of [20+a,18+w+R(3*sin(i*.36))]){
+         r(q,'#45bcb4',j-7,v,13+rng(9));r(q,mint,j-3,v,7+rng(6));
+         if(rng()<.8)r(q,spray,j-2,v,3+rng(6))
+       }
+     }
+     chutes.set(key,q.canvas)
+   }
+   c.drawImage(chutes.get(key),u-20,y-81);
+   for(let i=0;i<116;i++){
+     const v=i*43%146-73,phase=wrap(t*(1.12+i%5*.08)+i*.637);
+     const z=phase*phase,x=u+z*w;
+     r(c,i%3?'#54c7c7':'#baefe1',x,y+v+sin(i*3+t*5)*2,2+11*z,1+i%2);
+     if(i%2){
+       const ax=u+sin(v*.16+t)*4,ay=y+v+2*cos(i+t*2);
+       r(c,spray,ax-11+phase*12,ay,6+8*phase,2);
+       r(c,i%3?mint:spray,u+w-4+phase*23,ay,3+i%6,1);
+       if(i%5===1)d(c,spray,ax+phase*14,ay-30*phase*(1-phase),1)
+     }
+   }
+   // The line of breaking waves upstream meets the take-off arc.
+   if(!b.passed)for(let j=-11;j<=11;j++){
+     const v=R(Crossings.stream(b.launch)+b.lane)+j*2,z=sin(t*5+j*.75)*2+j*j*.045;
+     r(c,mint,start+z-6,v,9+sin(j)*4,2);r(c,spray,start+z-4,v,4+j%3,2)
+   }
+ }
+ let lip;
+ function valley(y){
+   const q=surface(880,270),rng=seed(21010);
+   q.translate(60,0);
+   // Immediately beyond the lip the near bank ends, revealing a valley below.
+   for(let j=0;j<4;j++){
+     const tint=['#5f537a','#44496b','#24455f','#122e46'][j];
+     for(let i=15;i<820;i++){
+       const v=R(65+35*j-16*cos(i*.036+j)-9*sin(i*.021+3*j)+rng(2));
+       r(q,tint,i,v,1,270-v);
+       if(i%4===0)pine(q,i,v+4,6+R(rng(10+j*5)),rng,[tint,tint,j?'#426179':tint])
+     }
+   }
+   for(let j=0;j<168;j++){
+     const u=15+j;
+     const v=R(y+12+.56*j+10*sin(j/26));
+     r(q,'#1d334c',u,v,1,270-v);
+     r(q,'#75677a',u,v,1,42+sin(j*.145)*16+rng(5));
+     r(q,'#dfa06a',u,v,1,4+rng(8));
+     if(j%8===0)pine(q,u,v+2,12+R(rng(23)),rng,['#16293e','#204154','#79604e'])
+   }
+   for(let i=0;i<4;i++){
+     for(let j=0;j<17;j++){
+       const x=173+j*10+i*18,v=176-i*7+R(19*cos(x*.021));
+       d(q,'#427e9429',x,v,46,16);
+     }
+   }
+   for(let j=0;j<78;j++){
+     const v=192+j,u=R(262-1.6*j+42*sin(j*.1)),span=21+R(j*1.72);
+     r(q,'#315571',u,v,span);
+     if(j%2)r(q,'#88b19c',u+rng(span*.64),v,rng(span*.36));
+     if(j%4===0)r(q,'#f8cb8e',u+span*.43,v,1+rng(17))
+   }
+   for(let j=0;j<2;j++)for(let i=0;i<62;i++){
+     const x=R((j?360:380)+i*8+rng(8)),y=286,h=R(95+rng(71));
+     Forest.cedar(q,x,y,h,rng,j?['#0c1829','#112938','#1d4051','#436268']:['#1b384a','#2c4b65','#457576','#ab9273'])
+   }
+   for(let j=0;j<2;j++)for(let i=0;i<9;i++){
+     const x=R(95+i*12+rng(11));
+     Forest.cedar(q,x,283,45+rng(62),rng,j?['#0b1c2a','#112a36','#1f434a','#64806a']:['#203447','#31516a','#527576','#ab9273'])
+   }
+   const water=Falls.brink(q,y);
+   for(let i=0;i<56;i++){
+     const u=i-29,v=R(y+160+i*.85+rng(4));
+     r(q,ink,u,v,1,270-v);r(q,'#404052',u,v,1,5+rng(9));r(q,'#e2945b',u,v,1,2+rng(3))
+   }
+   return {bank:q.canvas,water}
+ }
+ function brink(c,x,y,t){
+   if(!lip)lip=valley(y);
+   c.drawImage(lip.bank,x-60,0);
+   c.save();c.translate(x,0);lip.water(c,t);c.restore();
+ }
+ return {dock,eddy,rock,rapids,brink}
+})();
+
+;
 // Landscapes in the same 270-pixel grid as the forest and lake.
 const CrossingArt=(()=>{
  const {rect:r,line:l,disk:d,pine,grad,seed,surface}=Forest;
  const {PI,round:R,floor:F,ceil,min,max,abs,sin,cos}=Math;
  const {plate,text,spark}=Draw;
  const ink='#101c30',gold='#ffd158',sun='#fff2b6',teal='#73ffd5',foam='#dbfff1';
+ let bullion;
  function meal(c,x,y,k){
-   if(k==='pie'){
-     d(c,ink,x,y,8,5);d(c,'#9b3b22',x,y,7,4);d(c,'#eb7027',x,y-1,7,3);
-     d(c,'#ffb449',x-1,y-2,5,2);
-     l(c,'#fff0ab',x-5,y-2,x-3,y-3);r(c,sun,x-2,y-4,5);
-     for(const i of [-3,0,3])l(c,'#aa431c',x+i-1,y-2,x+i,y,1);
-     r(c,'#ffcb5b',x+2,y+2,3)
+   if(k==='ingot'){
+     // Cast gold. Pale top plane, inset stamp, amber face and shaded bevel.
+     if(!bullion){
+     const rows=[
+       '....DDDDDDDDDD..','...DWWWWWWWWWGD.','..DWGYOOOGYGGOD.',
+       '..DWYYGGGGGGGOD.','.DWGGGGGGGGGOARD','.DWWWWWWWWWGOARD',
+       '.DYGGGGGGGGOOARD','DYGWGGGGGYOOAARD','DYWGGGGYYOOOAARD',
+       'DYYYYYYYYYYOARD.','DAAAAAAAAAAARD..','DDDDDDDDDDDDD...'];
+     const pal={D:'#472332',W:'#fffddd',G:'#ffdc32',Y:'#ffb616',O:'#ec7810',A:'#b34915',R:'#762721'};
+       const u=surface(16,12);
+       rows.forEach((s,j)=>[...s].forEach((q,i)=>{if(pal[q])r(u,pal[q],i,j)}));
+       bullion=u.canvas
+     }
+     c.drawImage(bullion,R(x)-8,R(y)-6)
    }else{
      for(let i=0;i<5;i++)r(c,ink,x-8+i,y-4+i,1,9-i*2);
      for(let i=0;i<3;i++)r(c,'#e67331',x-7+i,y-2+i,1,5-i*2);
@@ -6676,9 +7197,6 @@ const CrossingArt=(()=>{
    plate(c,13,72,13,18,ink);r(c,gold,15,74,9,13);r(c,sun,16,76,6,9);r(c,'#a04f38',14,80,11,1);
    return c.canvas
  }
- function arrow(c,x,y,col=gold){
-   Forest.chevron(c,x,y+4,'up',col,6,ink)
- }
  function station(c,x,y,i){
    const post='#60373a';
    r(c,ink,x-2,y-62,5,62);r(c,'#c4915c',x-1,y-60,2,60);
@@ -6765,13 +7283,12 @@ const CrossingArt=(()=>{
    for(const b of a.forks)if(b.x<off+w&&b.end>off){
      rail(b.x,b.end,b);
      const u=b.x-off,v=Crossings.height(b.x,b);
-     r(c,ink,u-2,v,5,53);r(c,'#538d71',u,v,2,53);d(c,ink,u,v-11,11);
-     arrow(c,u-1,v-15,teal);arrow(c,u-72,v+34,teal)
+     r(c,ink,u-2,v,5,53);r(c,'#538d71',u,v,2,53);r(c,'#dfba78',u-1,v+2,1,50)
    }
    for(const gap of a.gaps)if(gap.x>off&&gap.x<off+w+85){
      const u=gap.x-off,y=Crossings.grade(gap.x);
      for(let j=0;j<4;j++)l(c,gold,u-21+j*6,y+5,u-17+j*6,y+1,2);
-     arrow(c,u-33,y-16)
+
    }
    for(let i=0;i<g.stops.length;i++){const cp=g.stops[i];if(abs(cp.x-p.x)<w)station(c,cp.x-off-23,cp.y+13,i)}
    for(const o of a.obstacles){
@@ -6787,24 +7304,24 @@ const CrossingArt=(()=>{
    for(const o of a.falls||[]){
      const x=o.x-off,y=R(Crossings.grade(o.x));
      if(x< -40||x>w+20||o.broken)continue;
-     const dir=o.rush?1:-1,color=o.rush?teal:'#ff9575';
+     const color=o.rush?teal:'#ff9575';
      if(o.age){
        d(c,'#30172395',x,y,23,4);
        for(let j=0;j<4;j++)r(c,color,x-20+j*11,y-3,8,2);
        if(o.y>0){
-         for(let j=1;j<=6;j++)r(c,j%2?'#ffcd868f':'#a48478',x+sin(7*j)*15,o.y-20-j*4,2,2+j);
-         stones(c,x,R(o.y),true)
+         for(let j=1;j<=6;j++)r(c,j%2?'#ffcd868f':'#a48478',x+sin(7*j+o.x)*15,o.y-20-j*4,2,2+j);
+         if(o.index===1)boulder(c,x,R(o.y),14,22);
+         else if(o.index===2){boulder(c,x-4,R(o.y),12,19);boulder(c,x+6,R(o.y),9,15)}
+         else stones(c,x,R(o.y),true)
        }
        if(o.landed)for(let i=0;i<8;i++){
          const a=(o.age-o.impact)*2.5;
          d(c,'#e2af8580',x+cos(i*3)*(13+a*24),y-6-a*(9+i*2),max(1,R(5-a*5)))
        }
      }
-     if(x>X+23&&!o.landed){
-       const v=y-46-R(2*sin(t*9)),u=x-31;
-       plate(c,u-15,v-10,32,21,ink);
-       for(const j of [-8,0,8])Forest.chevron(c,u+j,v,dir===1?'right':'left',color);
-       if(!o.rush){d(c,'#a7302d',x,y-18,8);text(c,'!',x,y-21,sun)}
+     if(!o.index&&x>X+23&&!o.landed){
+       const v=y-45-R(2*sin(t*9));
+       d(c,ink,x,v,9);d(c,'#a7302d',x,v,8);text(c,'!',x,v-3,sun)
      }
    }
    const port=10428-off;
@@ -6914,6 +7431,10 @@ const CrossingArt=(()=>{
  function riverView(c,w,a,t,off){
    if(horizon?.width!==w)horizon=evening(w);
    c.drawImage(horizon,0,0);
+   const edge=10400-off;
+   if(edge<w+48){
+     c.save();c.beginPath();c.rect(0,0,edge+15,270);c.clip();
+   }
    const first=F(off/tileW),last=F((off+w)/tileW);
    for(const i of banks.keys())if(i<first-1||i>last+1)banks.delete(i);
    for(let i=first;i<=last;i++){
@@ -6938,6 +7459,7 @@ const CrossingArt=(()=>{
        r(c,'#aaefea91',u,y,2*z,2);r(c,foam,u+z,y-1,z);r(c,'#86e1d5',u+z*2,y+2,z,1)
      }
    }
+   if(edge<w+48)c.restore()
  }
  function headland(c,x,y,o,t){
    const side=Math.sign(o.lane),rng=seed(o.x);
@@ -7072,34 +7594,15 @@ const CrossingArt=(()=>{
    riverView(c,w,a,t,off);
    for(const cp of g.stops){
      const x=cp.x-off,y=cp.y-65;
-     if(x< -41||x>w+35)continue;
-     r(c,ink,x-23,y-20,44,31);
-     for(let i=0;i<6;i++)r(c,i%2?'#9a5837':'#bd7745',x-21+7*i,y-20,6,29);
-     for(const s of [-1,1]){d(c,ink,x+18*s,y+6,4);d(c,'#ffc079',x+18*s,y+4,3)}
-     r(c,ink,x,y-37,3,40);r(c,gold,x+3,y-35,19,10);r(c,'#ef6d29',x+3,y-30,18,5)
+     if(x< -48||x>w+48)continue;
+     Rapids.dock(c,x,y,t,cp.x)
    }
    for(const b of a.gaps){
      const u=b.x-off,v=b.end-off;
      if(v< -115||u>w+47)continue;
-     for(let i=0;i<62;i++){
-       const y=flow(b.x)+i*2.35-73;
-       const edge=sin(i*23+t*5)*4;
-       r(c,i%3?'#1c697c':'#225872',u+edge,y,v-u,3);
-       r(c,i%2?'#98ecd8':foam,u+edge-5,y,9+cos(i*3+t*3)*6,3);
-       r(c,foam,v+edge-3,y,6,2);
-       r(c,'#74c7bf',u+(t*67+i*11)%(v-u),y,6,1)
-     }
+     Rapids.rapids(c,b,off,t);
      if(!b.passed){
        const ax=b.dock-off,ay=R(flow(b.dock)+b.lane);
-       if(u>X&&!a.air){
-         const start=b.launch-off,sy=R(flow(b.launch)+b.lane);
-         for(let j=-2;j<=2;j++)l(c,gold,start-4,sy+j*9,start+1,sy+j*9-5,2);
-         arrow(c,start,sy-31+R(2*sin(t*7)));
-         for(let j=1;j<=6;j++){
-           const v=j/7;
-           r(c,'#fff0afbd',start+v*(ax-start),sy+v*(ay-sy),3,1)
-         }
-       }
        raft(c,ax,ay,t);
        for(const side of [-1,1]){
          r(c,gold,ax-12,ay+side*14+1,24,2);
@@ -7114,26 +7617,16 @@ const CrossingArt=(()=>{
      if(o.type==='isle'){
        headland(c,x,y,o,t)
      }else if(o.type==='eddy'){
-       d(c,'#14737e',x,y,31,23);d(c,'#0e506a',x,y,24,17);d(c,'#122941',x,y,13,9);
-       for(let arm=0;arm<3;arm++)for(let i=0;i<56;i++){
-         const theta=t*3.1+arm*2.094+i*.086,z=31-i*.47;
-         r(c,i<18?foam:i<34?'#72daba':'#2d90a3',x+cos(theta)*z,y+.73*sin(theta)*z,3,i<22?2:1)
-       }
+       Rapids.eddy(c,x,y,t)
      }else if(o.type==='rock'){
-       wake(c,x+3,y,t,1.3);d(c,'#164f5a',x,y+2,20,13);
-       stones(c,x,y+10,true);r(c,foam,x-10,y+9,17,2);r(c,foam,x+13,y+4,6,2)
+       Rapids.rock(c,x,y,t,o.x+o.lane,boulder)
      }else if(o.type==='log'){
        fallenPine(c,x,y,o,t);
-       if(x>X+16)arrow(c,x-26,y+p.lane-9+R(2*sin(t*7)));
+
      }
    }
-   const edge=10400-off;
-   if(edge<w+30){
-     for(let i=0;i<82;i++){
-       const y=flow(10400)-82+2*i;
-       r(c,i%3?'#b8ffe6':foam,edge+sin(i+t*7)*4,y,23+sin(i*3+t*6)*9,2)
-     }
-   }
+   const edge=g.end-off;
+   if(edge<w+130)Rapids.brink(c,edge,R(flow(g.end))-81,t);
    const y=R(p.y),next=a.gaps.find(b=>b.x>=p.x),flying=!p.floor&&next&&next.x-p.x<max(100,p.vx*.8);
    if(!a.air&&next?.from==null){
      const k=a.settle?a.settle.time/.19:0,dx=k?a.settle.dx*k:0,dy=k?a.settle.dy*k:0;
@@ -7306,7 +7799,7 @@ const CrossingArt=(()=>{
      const u=q.x-off;
      if(q.taken||u< -12||u>w+12)continue;
      const v=q.y+R(sin(t*4+q.x*.3)*2);
-     d(c,'#fff79733',u,v,10,9);meal(c,u,v,rail?'pie':'smoked');glint(c,u,v,t)
+     d(c,'#fff79733',u,v,10,9);meal(c,u,v,rail?'ingot':'smoked');glint(c,u,v,t)
    }
    for(const z of g.fx)spark(c,R(z.x)-off,z.y,2,z.type==='bubble'?foam:gold);
    if(g.mode==='falling'||g.mode==='lost'){
@@ -7326,7 +7819,7 @@ const CrossingArt=(()=>{
    }
    c.restore();
    if(a.wait>.1){
-     const label=g.check?'С привала':rail?'С Ольхона на дрезину':'С дрезины на плот',box=label.length*6+21;
+     const label=g.check?'С привала':rail?'Собирай золото Колчака':'С дрезины на плот',box=label.length*6+21;
      plate(c,R((w-box)/2),76,box,19,ink);text(c,label,w/2,82,gold)
    }
    if(g.age<.33){c.save();c.globalAlpha=1-g.age/.33;r(c,rail?'#ffd18e':'#8efadb',0,0,w,270);c.restore()}
@@ -7483,6 +7976,138 @@ const Disco=(()=>{
     g.restore()
   }
   return {draw,sample,duration}
+})();
+
+;
+// A continuous ice cavern. Paint the distant vault, middle spurs and frozen
+// shelves incrementally on approach, then scroll them at separate depths.
+const Glacier=(()=>{
+ const {surface,seed,rect:r,line:l,grad}=Forest;
+ const {abs,sin,cos,min,max,round:R,floor:F,PI}=Math;
+ const ice=['#122550','#184872','#236c94','#398ba8','#6bc6d0','#b9f1e7'];
+ const violet=['#121838','#272453','#39326b','#515387','#858ac2','#abd4e3'];
+ const dark=['#080f2b','#101d43','#192950','#284571','#426392','#6097b3'];
+ const light=['#073456','#085880','#1088ab','#24b4c1','#6bede2','#cefff2'];
+ function spear(c,x,y,width,h,lean,p,rng){
+   const H=abs(h),dir=Math.sign(h),cut=.65+rng(.21),offset=rng(.5)-.27;
+   for(let j=0;j<H;j++){
+     const a=j/H,b=max(0,(a-cut)/(1-cut)),u=x+lean*a,w=width*(1-.35*a)*(1-b);
+     const left=R(u-w),right=R(u+w),m=R(u+w*offset),v=y+j*dir;
+     r(c,p[0],left-1,v,right-left+3);
+     r(c,p[1+Number(a>.18)+Number(b>0)],left,v,right-left+1);
+     r(c,p[b?4:3],left,v,m-left+1);
+     if(a>.16)r(c,p[4],m,v,1);
+     if(a>.28&&a<.58||b>0)r(c,p[5],left,v,1);
+     if(a<.84&&j%9===1)r(c,p[1],u+w*.47,v,1+rng(2))
+   }
+ }
+ function cluster(c,x,y,height,p,rng){
+   for(const [a,b,k,z] of [[-.35,-.3,.52,.15],[.29,.35,.64,.14],[0,.12,1,.173],[-.12,-.35,.61,.09],[.21,.17,.4,.11],[-.34,-.16,.33,.09],[.03,-.08,.46,.085]]){
+     const n=abs(height);
+     spear(c,x+n*a,y,n*z,height*(k-.09+rng(.14)),n*b,p,rng)
+   }
+ }
+ function walls(c,x,y,w,h,dir,p,rng){
+   const left=R(x-w),right=R(x+w),angle=rng(.24)-.12;
+   for(let u=left;u<=right;u++){
+     const a=(u-x)/w,b=a+sin(u*.22)*.07+sin(u*.59)*.038+rng(.04);
+     const len=R(h*(1-.32*abs(a)-.58*abs(a)**4+angle*b)+sin(u*.09)*3+rng(2));
+     const v=y+dir*len;
+     const col=b<-.76?4:b<-.65?3:b<-.26?2:b<-.11?1:b<.34?0:b<.62?1:2;
+     r(c,p[col],u,y,1,dir*len);
+     r(c,p[min(5,col+1)],u,v,1,-dir*(3+R(rng(4)+len*.09)));
+     if(rng()<.24)r(c,p[3],u,v-dir*(rng(len*.4)),1,-dir*(rng(9)+2));
+     if(rng()<.10&&dir>0)spear(c,u,v-6,1+rng(3),7+rng(13),rng(3)-1,p,rng)
+   }
+ }
+ function cavern(c,x,y,rad,col){
+   for(let j=22;j>0;j--){
+     const f=j/22;
+     Forest.disk(c,col+'11',x,y,R(rad*f),R(rad*f*.84))
+   }
+ }
+ function vault(c,rng){
+   const w=c.canvas.width;
+   grad(c,w,0,168,[8,15,51],[46,97,131],2);
+   for(const [x,y,a,col] of [[117,130,148,'#2cbad3'],[409,117,127,'#8076fa'],[644,119,164,'#42dada'],[930,99,153,'#6f7ce7'],[1156,130,195,'#4bebdd']]){
+     cavern(c,x,y,a,col);
+     for(let i=0;i<11;i++){
+       const u=x+rng(58)-21,K=rng(14)+3;
+       for(let v=5;v<162;v+=2)r(c,col+'15',u+(130-v)*.5,v,K+v*.085,2)
+     }
+   }
+   for(let i=0;i<w;i+=8+R(rng(19))){
+     const n=25+sin(i*.037)*13+sin(i*.012)*21+rng(28);
+     walls(c,i,166,7+rng(17),max(11,n),-1,['#214779','#2c5384','#34638c','#437ba3','#4991ab','#64abbb'],rng);
+   }
+   for(let i=0;i<w;i+=2){
+     const v=R(18+32*abs(sin(i*.011-1.6))**4+10*cos(i*.043)+rng(7));
+     r(c,'#18234e',i,0,2,v);
+     if(rng()<.7)spear(c,i,v-5,1+rng(4),11+rng(44),rng(5)-3,['#18234e','#1b305c','#263e71','#2b5488','#406a99','#559ab7'],rng)
+   }
+   for(const x of [3,275,496,792,1041,1266]){
+     for(let j=0;j<4;j++)walls(c,x+R(rng(40))-20,0,19+rng(26),85+rng(115),1,j%2?dark:violet,rng);
+     cluster(c,x,165,-48-rng(37),ice,rng);
+   }
+   for(const [x,h] of [[85,68],[213,55],[387,83],[616,62],[733,42],[915,82],[1126,64],[1255,105]]){
+     cluster(c,x,167,-h,x===387||x===915?violet:ice,rng)
+   }
+   grad(c,w,164,212,[29,111,137],[10,23,56]);
+   // Streaks of reflected light, interrupted by rough black ice.
+   c.save();c.translate(0,212);c.scale(1,-.5);
+   c.drawImage(c.canvas,0,68,w,96,0,0,w,96);c.restore();
+   for(let j=0;j<48;j++){
+     const yy=164+j;
+     for(let i=0;i<17;i++)r(c,i%3?'#3eaacc55':'#a2fff751',rng(w),yy,1+rng(34))
+   }
+   r(c,'#10204466',0,164,w,49);
+   for(let j=0;j<175;j++)r(c,j%4?'#5caace66':'#92d8d694',rng(w),164+rng(36),rng(19)+2);
+   r(c,'#1217393d',0,0,w,212);
+ }
+ function frost(c,x,y,w,rng){
+   const p=['#101e3b','#1d4472','#257aa2','#41c1d0','#83ece5','#d7ffff'];
+   for(let i=0;i<w;i++){
+     const v=R(5+sin(i*.23)*2+rng(2));
+     r(c,p[1],x+i,y,1,v+2);
+     r(c,p[2],x+i,y,1,v);
+     r(c,p[3],x+i,y,1,2+rng(2));r(c,p[4],x+i,y,1,2);
+     if(i%17<10)r(c,p[5],x+i,y);
+     if(rng()>.8)r(c,p[4],x+i,y+2,1,1+rng(4))
+   }
+ }
+ function build(layer){
+   const far=surface(1392,212),near=surface(1640,212),floor=surface(384,58);
+   const rng=seed(92618);
+   layer.far=far;layer.near=near;layer.floor=floor;layer.step=surface(77,28);
+   layer.jobs=[()=>vault(far,rng)];
+   // Split the silhouettes into small pieces of work to avoid an entry hitch.
+   for(let j=0;j<19;j++)layer.jobs.push(()=>{
+     const x=j*92;
+     walls(near,x,0,58+rng(28),21+rng(26),1,dark,rng);
+     if([0,3,7,9,13,16,18].includes(j)){
+       const u=x-18+rng(47);
+       walls(near,u,0,32+rng(25),196+rng(46),1,dark,rng);
+       walls(near,u+R(rng(22)),212,23+rng(31),96+rng(67),-1,dark,rng)
+     }
+     if(j%3!==1)cluster(near,x-30,0,41+rng(31),j%4?ice:violet,rng);
+     for(let i=0;i<5;i++){
+       const u=x+i*19;
+       walls(near,u,212,16+rng(18),7+rng(19),-1,dark,rng);
+       if(i%2===0)cluster(near,u,216,-(12+rng(20)),j%2?ice:dark,rng)
+     }
+     if(j%3!==0)cluster(near,x+24,218,-(j%3===2?47+rng(42):30+rng(19)),j%4===2?violet:ice,rng)
+   });
+   layer.jobs.push(()=>{
+     grad(floor,384,0,58,[12,35,69],[5,11,32]);
+     for(let i=-21;i<390;i+=9+R(rng(14))){
+       walls(floor,i,1,10+rng(18),6+rng(20),1,dark,rng);
+       if(i%3===0)cluster(floor,i,2,12+rng(24),ice,rng)
+     }
+     frost(floor,0,0,384,rng);
+     r(layer.step,'#0c1833',0,0,77,11);frost(layer.step,0,0,77,rng)
+   })
+ }
+ return {build}
 })();
 
 ;
@@ -7779,36 +8404,15 @@ const TrailArt=(()=>{
      if(i<h*.35)r(c,'#c7ffff',x,y+s*(h-i),1)
    }
  }
- // Immutable world-space strata. Only the camera moves, including across 84px seams.
  let cave;
  function prepareCave(finish){
-   if(!cave){
-     const far=Forest.surface(1140,212),near=Forest.surface(1360,22);
-     r(far,'#111737',0,0,far.canvas.width,212);
-     near.translate(0,-190);
-     cave={far,near,column:-1,step:Forest.surface(77,28),floor:Forest.surface(156,58)};
-   }
-   const {far,near}=cave;
-   while(cave.column<=16){
-     const i=cave.column++,u=i*84,v=85+R(30*sin(i));
-     d(far,'#183561',u,v,58,94);r(far,'#183561',u-44,v,90,160);
-     glow(far,u,v+24,82,'#32bccf');
-     for(let j=-1;j<2;j++)crystal(far,u+j*18,220,60+R(23*sin(i*31+j*4)),-1);
-     d(far,'#09162d',u,0,67,30+R(16*sin(i*31)));
-     for(let j=-1;j<2;j++)crystal(far,u+j*12,14,19+R(12*cos(i*27+j)),1);
-     for(let n=i*2;n<i*2+2;n++)for(let j=0;j<4;j++)
-       crystal(near,n*43+j*6,247,26+R(25*sin(n+j*38)),-1);
+   if(!cave){cave={};Glacier.build(cave)}
+   while(cave.jobs.length){
+     cave.jobs.shift()();
      if(!finish)return
    }
    if(!cave.ready){
-     for(const tile of [cave.step,cave.floor]){
-       const len=tile.canvas.width;
-       r(tile,'#0c142e',0,0,len,tile===cave.step?11:58);
-       r(tile,'#1a5079',0,1,len,6);r(tile,'#6df5d5',0,0,len,2);
-       if(tile===cave.step){
-         for(const [j,h] of Trails.spikes)crystal(tile,j,5,h,1,true)
-       }else for(let j=6;j<len-4;j+=13)crystal(tile,j,5,9+j%12,1)
-     }
+     for(const [j,h] of Trails.spikes)crystal(cave.step,j,5,h,1,true);
      cave.ready=true
    }
    return cave
@@ -7875,14 +8479,14 @@ const TrailArt=(()=>{
      if(f.chain>1&&a.pop>0)combo(c,x,y-46,f.chain)
    }else{
      const layer=prepareCave(true);
-     c.drawImage(layer.far.canvas,-R(cam*.34),0);
-     c.drawImage(layer.near.canvas,-R(cam*.56),190);
+     c.drawImage(layer.far.canvas,-R(cam*.43),0);
+     c.drawImage(layer.near.canvas,-R(cam*.72),0);
      for(let i=0;i<66;i++){
        const u=mod(i*135-cam*.6,w),v=mod(i*39-t*6,205);
        if(sin(i+t*2)>.4)spark(c,u,v,1,mint)
      }
      for(const [x0,y0,len] of a.perches)if(x0+len>b&&x0<b+w)c.drawImage(layer.step.canvas,x0-b,y0);
-     for(let u=-(b%156);u<w;u+=156)c.drawImage(layer.floor.canvas,u,212);
+     for(let u=-(b%384);u<w;u+=384)c.drawImage(layer.floor.canvas,u,212);
      if(a.spiked&&b<83){
        const u=46-b,clock=t-(a.intro||0);
        glow(c,u,166,49,'#49cfe6');
@@ -9486,7 +10090,7 @@ function show(){
   if(isHelp===5)return launchGuide();
   const manual=f.stage===RIVER?(touch?'Зелёные стрелки — вверх и вниз, жёлтая — прыжок':'↑ ↓ Рулить &nbsp; · &nbsp; Пробел Прыжок'):f.stage===RAIL?'← Тормоз &nbsp; · &nbsp; → Газ &nbsp; · &nbsp; '+(touch?'↑':'Пробел')+' Прыжок':touch?'← → Бег &nbsp; · &nbsp; ↑ Прыжок &nbsp; · &nbsp; В воде веди джойстик пальцем':'← → Бег &nbsp; · &nbsp; Пробел Прыжок &nbsp; · &nbsp; ↑ ↓ Плавание';
   const hints=['Прыгай на зверей подряд для комбо. Держи прыжок для дальнего отскока.','Собирай голомянок и пополняй воздух из жёлтых баллонов. Без воздуха теряешь сердца.','Бурундук присел? Сейчас прыгнет! С треснувшего бревна спрыгни за '+(f.easy?'1,2':'0,5')+' секунды.','Собирай чебуреки, уворачивайся от сосулек и прыгай на медведя.','Перепрыгивай ежа при каждом перекате. После залпа дождись стрелки и прыгни на спину.',
-    'Влево — тормоз, вправо — газ. Перепрыгивай камни и вагонетки. У зелёной стрелки прыгни на верхнюю ветку.',
+    'Влево — тормоз, вправо — газ. Перепрыгивай камни и вагонетки. Собирай золото Колчака на обоих путях.',
     'Обходи водовороты и камни. Перепрыгивай брёвна. У белой пены прыгай на следующий плот.'];
   $('tricks').hidden=!isHelp;
   $('tricks').textContent=isHelp===4?'Правила':isHelp===3?'Дрезина и плот':isHelp===2?'Приключения':'Секреты';
@@ -9501,19 +10105,19 @@ function show(){
     '<div id="guide"><p class="manual">Когда появится шкала, собери 12 угощений без урона. Магнит и еда ×2 на 8 с.</p>'+
     '<div class="finds"><p><b>Кроны.</b> С пером прыгни дважды вдоль искр у сосны. Перепрыгивай валуны.</p>'+
     '<p><b>Переправа.</b> Перепрыгни по спинам восьми омулей и получи 30 очков. Дальше — Байкал.</p>'+
-    '<p><b>Золотая сова.</b> На Ольхоне прыгни рядом с ней. Она тебя подхватит. В полёте жми прыжок для взмаха.</p></div>'+
+    '<p><b>Чайка-необычайка.</b> На Ольхоне запрыгни ей на спину. Жми прыжок для взмаха. Заденешь скалу — полёт окончен.</p></div>'+
     '<div class="tactics"><p><b>Аршан.</b> Встань на сковородку. Влево — тормоз. Замани медведя под сосульки.</p>'+
     '<p><b>Туески.</b> Разбей прыжком. Чай даёт ×2 за еду, гриб уменьшает, пчёлы защищают. Золотая бууза +30.</p>'+
     '<p><b>Доставка.</b> На Ольхоне донеси бухлер до флага. Полный котелок +50, половина +25.</p></div></div>':isHelp===4?
     '<div id="guide"><p class="manual">Станции и причалы сохраняют прогресс</p>'+
     '<div class="finds"><p><b>Кругобайкалка.</b> Дрезина едет сама. Влево — тормоз, вправо — газ.</p>'+
-    '<p>Перепрыгивай разрывы и вагонетки. У камнепада держи указанную стрелку.</p>'+
-    '<p>У зелёной стрелки запрыгни на верхний путь за пирожками.</p></div>'+
+    '<p>Перепрыгивай разрывы и вагонетки. При камнепаде тормози или ускоряйся.</p>'+
+    '<p>Собирай золото Колчака. Загляни и на верхний путь.</p></div>'+
     '<div class="tactics"><p><b>Строптивая Ангара.</b> '+(touch?'Зелёными стрелками рули вверх и вниз. Жёлтая — прыжок.':'Рули стрелками ↑ и ↓. Пробел — прыжок.')+'</p>'+
     '<p>Иди за омулем в обход островков и водоворотов. Через брёвна прыгай.</p>'+
-    '<p>Выровняйся со вторым плотом и прыгай у жёлтой стрелки. Перед серединой реки течение ускорится.</p></div></div>':isHelp?
+    '<p>Выровняйся со вторым плотом и прыгай у белой пены. Перед серединой реки течение ускорится.</p></div></div>':isHelp?
     '<div id="guide"><p class="manual">'+manual+'</p><div class="finds">'+
-    '<div class="guideRow"><canvas id="helpPoint" aria-label="Ягоды, голомянки, чебуреки и буузы"></canvas><span>Еда даёт по 1 очку.<br>Каждые 8 порций вернут сердце.</span></div>'+
+    '<div class="guideRow"><canvas id="helpPoint" aria-label="Ягоды, голомянки, чебуреки и буузы"></canvas><span>Еда и слитки дают по 1 очку.<br>Каждые 8 находок вернут сердце.</span></div>'+
     '<div class="guideRow"><canvas id="helpAir"></canvas>Баллон пополняет воздух. Без воздуха теряешь сердца.</div>'+
     '<div class="guideRow"><canvas id="helpCap"></canvas>Мухомор и ракушка защищают на 5 секунд.</div>'+
     '<div class="guideRow"><canvas id="helpNut"></canvas>Орех и сердце лечат. При полном здоровье дают 5 очков.</div>'+
@@ -10294,7 +10898,7 @@ function finishView(){
     '<canvas id="fishIcon" width="16" height="16" aria-label="Голомянки"></canvas>'+f.golomyankas+'</div>'+
     '<div><canvas id="cheburekIcon" width="16" height="16" aria-label="Чебуреки"></canvas>'+(f.chebureki||0)+
     '<canvas id="buuzaIcon" width="16" height="16" aria-label="Буузы"></canvas>'+(f.buuzy||0)+'</div>'+
-    '<div><canvas id="pieIcon" width="16" height="16" aria-label="Пирожки"></canvas>'+(f.pies||0)+
+    '<div><canvas id="pieIcon" width="16" height="16" aria-label="Золото Колчака"></canvas>'+(f.pies||0)+
     '<canvas id="smokedIcon" width="16" height="16" aria-label="Копчёный омуль"></canvas>'+(f.smoked||0)+'</div>'+
     '<div><canvas id="coneIcon" width="16" height="16" aria-label="Золотые шишки"></canvas>'+f.cones+
     '<canvas id="chestIcon" width="16" height="16" aria-label="Золотые сундуки"></canvas>'+f.chest+'</div>'+
@@ -10303,7 +10907,7 @@ function finishView(){
     '<button id="switchScore" type="button">Как начислены очки?</button>'+
     '<form id="register"><input id="nickname" aria-label="Имя игрока" autocomplete="off" maxlength="12" placeholder="Введи имя" spellcheck="false">'+
     '<button type="submit">'+(leagueRun?'Записать в лигу':'Сохранить PNG')+'</button></form><div id="keys" hidden></div><div id="place" role="status"></div>';
-  Draw.item($('pieIcon').getContext('2d'),8,8,'pie');
+  Draw.item($('pieIcon').getContext('2d'),8,8,'ingot');
   Draw.item($('smokedIcon').getContext('2d'),8,8,'smoked');
   Draw.item($('coneIcon').getContext('2d'),8,8,'gold');
   Draw.berry($('berryIcon').getContext('2d'),7,9,0);
