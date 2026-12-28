@@ -6001,16 +6001,66 @@ const Draw=(()=>{
       rect(g,col,x,y,1+R(abs(sin(j+t*4))*3),2+j%3)
     }
   }
-  function hud(g,w,f){
-    const pad=f.insets;
-    if(pad){
-      g.save();g.translate(pad.left,pad.top);
-      w-=pad.left+pad.right
+  // Pixel coordinates in the usable area. Every row on the centre axis is
+  // independent of the number of active counters on either side.
+  function hudFrame(w,f){
+    const left=f.insets?.left||0,top=f.insets?.top||0;
+    const span=w-left-(f.insets?.right||0);
+    const mid=F(span/2),compact=span<430;
+    const width=min(138,2*(mid-(compact?108:146)));
+    return {left,top,span,mid,cx:left+mid,compact,width,
+      limit:2*(mid-(compact?108:119))}
+  }
+  // Wrap only at word boundaries. Prefer two even lines over a lone last word.
+  const captions=new Map();
+  function caption(label,limit,padding=18){
+    const space=F((limit-padding)/6);
+    if(label.length<=space)return [label];
+    const key=space+'|'+label;
+    if(captions.has(key))return captions.get(key);
+    const words=label.split(' '),rows=[];
+    let row='';
+    for(const word of words){
+      const next=row?row+' '+word:word;
+      if(row&&next.length>space){rows.push(row);row=word}
+      else row=next
     }
-    plate(g,7,8,135,21);
+    rows.push(row);
+    if(rows.length===2){
+      let best=Infinity;
+      for(let i=1;i<words.length;i++){
+        const a=words.slice(0,i).join(' '),b=words.slice(i).join(' ');
+        if(a.length>space||b.length>space)continue;
+        const sep=a.endsWith(' ·')||b.startsWith('· ');
+        const score=abs(a.length-b.length)+(sep?-3:0)+(/ (И|В|С|НА|ДО|ЗА|ОТ|К|У|БЕЗ|ДЛЯ)$/i.test(a)?8:0);
+        if(score<best){best=score;rows[0]=a;rows[1]=b}
+      }
+    }
+    // A middle dot only separates phrases that share the same line.
+    for(let i=0;i<rows.length;i++)rows[i]=rows[i].replace(/^· | ·$/g,'');
+    if(captions.size>128)captions.clear();
+    captions.set(key,rows);return rows
+  }
+  function hudMessage(g,layout,label,top,color=ivory){
+    const {mid,width,limit}=layout,pad=limit<130?8:18;
+    const rows=caption(label,limit,pad);
+    const size=max(width,...rows.map(row=>row.length*6+pad));
+    const height=18+10*(rows.length-1);
+    plate(g,mid-size/2,top,size,height,layout.overlap?'#08242ba0':'#08242bec');
+    rows.forEach((row,i)=>text(g,row,mid,top+5+10*i,layout.overlap?light:color));
+    return height
+  }
+  function hud(g,w,f){
+    const layout=hudFrame(w,f);
+    const {left,top,span,mid,compact,width}=layout;
+    g.save();g.translate(left,top);
+    plate(g,7,8,compact?97:135,21);
     for(let j=0;j<f.maxHearts;j++)heart(g,11+j*(f.easy?9:11),15,j<f.hearts);
-    item(g,75,18,foodByStage[f.stage]||'berry');text(g,String(f.score).padStart(2,'0'),85,15,light,1,false);
-    Actors.basket(g,115,26);text(g,String(f.meat),127,15,light,1,false);
+    const foodX=compact?72:75;
+    item(g,foodX,18,foodByStage[f.stage]||'berry');text(g,String(f.score).padStart(2,'0'),foodX+10,15,light,1,false);
+    if(compact)plate(g,61,32,43,18,'#10252bf5');
+    const basket=compact?74:115;
+    Actors.basket(g,basket,compact?49:26);text(g,String(f.meat),basket+12,compact?38:15,light,1,false);
     // The top row still counts pickups, including the eighth pickup that heals.
     const score=tallyPoints(f),penalty=f.lastPenalty&&f.time<f.penaltyUntil;
     plate(g,7,32,51,18,'#10252bf5');
@@ -6021,38 +6071,44 @@ const Draw=(()=>{
     }
     text(g,String(score),28,38,amber,1,false);
     if(penalty){
-      plate(g,61,32,29,18,'#7c2632');
-      text(g,'-'+f.lastPenalty,75,38,'#ffe5bf')
+      const px=span-36;
+      plate(g,px,32,29,18,'#7c2632');
+      text(g,'-'+f.lastPenalty,px+14,38,'#ffe5bf')
     }
     if(f.cones||f.chest||f.shield>0){
-      const size=(f.cones?42:0)+(f.chest?27:0)+(f.shield>0?34:0);
+      const coneW=compact?39:42,chestW=compact?24:27;
+      const size=(f.cones?coneW:0)+(f.chest?chestW:0)+(f.shield>0?34:0);
       plate(g,7,53,size,19,'#10252bed');
       let x=17;
-      if(f.cones){item(g,x,63,'gold');text(g,f.cones+'/3',x+10,59,amber,1,false);x+=42}
-      if(f.chest){item(g,x,63,'chest');text(g,'1',x+10,59,amber,1,false);x+=27}
+      if(f.cones){item(g,x,63,'gold');text(g,f.cones+'/3',x+10,59,amber,1,false);x+=coneW}
+      if(f.chest){item(g,x,63,'chest');text(g,'1',x+10,59,amber,1,false);x+=chestW}
       if(f.shield>0){item(g,x,63,f.stage===1?'shell':'cap');text(g,''+Math.ceil(f.shield),x+14,59,ivory)}
     }
     const boss=f.stage===BOSS,s=stages[f.stage];
-    const occupied=f.version>=22?Outdoor.hud(g,f):0;
-    const width=R(min(138,w-242)),x=R((w-width)/2)+27;
-    plate(g,x,8,width,21);
+    if(f.version>=22)Outdoor.hud(g,f,layout);
+    const x=mid-width/2;
+    const title=f.level+' · '+s;
+    const names=boss?[]:caption(title,width,8);
+    const head=21+10*max(0,names.length-1);
+    plate(g,x,8,width,head);
     if(boss){
       text(g,s,x+14,15,amber);
       for(let j=0;j<(f.easy?5:10);j++)heart(g,x+28+j*(width-41)/9,15,j<f.boss.life)
     }else{
-      text(g,f.level+' · '+s,x+width/2,12);
-      rect(g,'#375252',x+8,22,width-16,3);rect(g,amber,x+8,22,max(1,(width-16)*f.player.x/(f.end-27)),3)
+      names.forEach((name,i)=>text(g,name,mid,12+i*10));
+      rect(g,'#375252',x+8,head+1,width-16,3);rect(g,amber,x+8,head+1,max(1,(width-16)*f.player.x/(f.end-27)),3)
     }
-    if(f.stage===1&&f.airMax){
+    const water=f.stage===1&&f.airMax;
+    if(water){
       const urgent=f.air<=4,barX=x+48,barW=width-80;
       const col=urgent?'#ff785e':'#64ffdf';
-      plate(g,x,32,width,16,urgent&&sin(7*f.time)>0?'#75283a':'#092932');
+      plate(g,x,32,width,18,urgent&&sin(7*f.time)>0?'#75283a':'#092932');
       text(g,'ВОЗДУХ',x+6,37,urgent?'#ffdfb4':ivory,1,false);
-      rect(g,'#335360',barX,37,barW,6);
+      rect(g,'#335360',barX,38,barW,6);
       if(f.air>0){
         const len=max(1,R(barW*f.air/f.airMax));
-        rect(g,col,barX,37,len,6);rect(g,light,barX,37,len,1);
-        for(let i=1;i<5;i++)rect(g,ink,barX+barW*i/5,37,1,6)
+        rect(g,col,barX,38,len,6);rect(g,light,barX,38,len,1);
+        for(let i=1;i<5;i++)rect(g,ink,barX+barW*i/5,38,1,6)
       }
       text(g,Math.ceil(f.air)+' С',x+width-16,37,col)
     }
@@ -6060,18 +6116,24 @@ const Draw=(()=>{
     const tip=f.ride?f.ride.warning||(f.age<4?(f.ride.rail?'Влево тормози · вправо разгоняйся':'Вверх и вниз управляй плотом'):''):'';
     const invite=f.outing?.owlAt&&!f.outing.owl&&f.player.x>f.outing.owlAt-155&&f.player.x<=f.outing.owlAt+120;
     const line=invite?'Запрыгни на спину чайке':f.ride?(f.ride.warning||(f.toastTime>0?f.toast:tip)):f.stage===1&&f.air<=4?'Ищи баллон!':f.toastTime>0?f.toast:f.stage!==BOSS&&f.age<3.7?intro:'';
-    if(!line&&f.rewardNote&&!f.arrival)Outdoor.reward(g,f,w,occupied);
+    const noticeY=water?53:head+11;
     const a=f.outing;
     const hint=a?.hintAt!=null&&!a.served&&f.age>=a.hintAt&&f.age<a.hintAt+3.4&&!f.rewardNote;
-    const message=line||(hint?Outings.streak+(w<360?' без урона = магнит':' угощений без урона = магнит'):'');
-    if(message){
-      const size=message.length*6+18,left=occupied||0;
-      const wrap=left+size+4>w,top=f.stage===1||wrap?53:38;
-      const margin=a?.startAt===0?min(w-size-4,R(w*.41)):0;
-      const start=max(wrap?114:left,margin,R((w-size)/2));
-      plate(g,start,top,size,17,'#08242bec');text(g,message,start+size/2,top+5)
+    const message=line||(hint?Outings.streak+(span<360?' без урона = магнит':' угощений без урона = магнит'):'');
+    // The column stays put when a jump crosses the temporary hint.
+    if(!f.ride&&(message||f.rewardNote)){
+      const dx=abs(f.player.x-camera(f,w)-left-mid);
+      const dy=f.player.y-(f.giant>0?31:15)-top-noticeY-11;
+      layout.overlap=dx<layout.limit/2+9&&abs(dy)<27
     }
-    if(pad)g.restore()
+    let nextY=noticeY;
+    if(message)nextY+=hudMessage(g,layout,message,noticeY)+3;
+    else if(f.rewardNote&&!f.arrival)nextY+=Outdoor.reward(g,f,layout,noticeY)+3;
+    if(f.ride?.wait>.1){
+      const label=f.check?'С привала':f.ride.rail?'Собирай золото Колчака':'С дрезины на плот';
+      hudMessage(g,layout,label,nextY,amber)
+    }
+    g.restore()
   }
   // A wider camera can see past the arena. Keep the fight centred and
   // the camera flush with both ends of a scrolling route.
@@ -6283,7 +6345,7 @@ const Draw=(()=>{
       g.globalAlpha=1-f.age/.33;rect(g,water?'#78d2d7':stage===2?'#253157':stage===3?'#d7f0ff':'#ffe6ad',0,0,w,270);g.globalAlpha=1
     }
   }
-  return {title,world,text,plate,heart,berry,item,lodge,spark,confetti,camera}
+  return {title,world,hudFrame,caption,text,plate,heart,berry,item,lodge,spark,confetti,camera}
 })();
 
 ;
@@ -6593,18 +6655,19 @@ const Outdoor=(()=>{
    if(a.cargo)pot(c,x-11*g.player.face,y-9,a.cargo);
    if(a.spill>0)for(let j=0;j<6;j++)d(c,gold,x-11+(j-2)*12*(1-a.spill),y-14-46*a.spill*(1-a.spill)+j,1)
  }
- function reward(c,g,w,occupied=0){
+ function reward(c,g,layout,top){
    const note=g.rewardNote;
    const label=note.icon==='tea'&&g.outing.feast>0?'Чай на паузе до конца магнита':note.line;
-   const size=label.length*6+36;
-   const wrap=occupied+size+5>w,top=g.stage===1||wrap?53:34;
-   const x=min(w-size-5,max(wrap?114:occupied,96,R((w-size)/2)+26,g.outing?.startAt===0?R(w*.41):0));
-   plate(c,x,top,size,23,'#0a222af8');
-   if(['nuts','bees','tiny','golden','tea'].includes(note.icon))prize(c,x+13,top+11,note.icon,g.time);
-   else item(c,x+13,top+11,note.icon,g.time);
-   text(c,label,x+27,top+7,cream,1,false);
-   r(c,'#284448',x+27,top+18,size-36,2);
-   r(c,gold,x+27,top+18,(size-36)*note.time/4,2)
+   const rows=Draw.caption(label,layout.limit,36);
+   const size=max(layout.width,...rows.map(row=>row.length*6+36));
+   const x=layout.mid-size/2,h=23+10*(rows.length-1),cy=top+F(h/2);
+   plate(c,x,top,size,h,layout.overlap?'#0a222aa0':'#0a222af8');
+   if(['nuts','bees','tiny','golden','tea'].includes(note.icon))prize(c,x+13,cy,note.icon,g.time);
+   else item(c,x+13,cy,note.icon,g.time);
+   rows.forEach((row,i)=>text(c,row,layout.mid+9,top+6+10*i,cream));
+   r(c,'#284448',x+27,top+h-5,size-36,2);
+   r(c,gold,x+27,top+h-5,(size-36)*note.time/4,2);
+   return h
  }
  // The same horseshoe icon links the streak counter to its countdown.
  function magnet(c,x,y){
@@ -6625,29 +6688,33 @@ const Outdoor=(()=>{
      const lit=active?j<a.feast*Outings.streak/Outings.seconds:j<a.food;
      r(c,lit?color:'#35505a',x+4+j*4,45,3,2)
    }
-   return x+58
  }
- function hud(c,g){
+ function hud(c,g,layout){
    const a=g.outing;
    if(!a||g.stage===BOSS)return;
    if(g.version>=23){
      const penalty=g.lastPenalty&&g.time<g.penaltyUntil;
-     let x=penalty?93:61;
+     const {compact,span}=layout;
+     let edge=span-7-(penalty?32:0),y=32;
      if(g.version>=28){
-       if(a.startAt!=null&&(!a.served||a.feast>0))x=meter(c,g,x)
+       if(a.startAt!=null&&(!a.served||a.feast>0)){
+         if(compact){edge-=55;meter(c,g,edge);edge-=3}
+         else meter(c,g,61)
+       }
      }else if(a.startAt&&g.player.x>=a.startAt&&(!a.served||a.feast>0)){
        r(c,'#1a333d',7,30,135,2);
        r(c,a.served?gold:mint,7,30,135*(a.served?a.feast/8:a.food/12),2)
      }
-     if(penalty)return x;
+     if(penalty)return;
      for(const [key,n] of [['tea',a.tea],['nuts',a.nuts],['tiny',a.tiny],['bees',a.bees],['pot',a.cargo]])if(n>0){
-       plate(c,x,32,33,18,ink);
-       if(key==='pot')pot(c,x+9,41,n);else prize(c,x+9,41,key,g.time);
-       if(key==='tea'&&a.feast>0){r(c,cream,x+21,37,2,7);r(c,cream,x+25,37,2,7)}
-       else text(c,String(Math.ceil(n)),x+24,38,gold);
-       x+=34
+       if(edge-33<span-(compact?105:116)){edge=span-7;y+=21}
+       const x=edge-33;edge=x-3;
+       plate(c,x,y,33,18,ink);
+       if(key==='pot')pot(c,x+9,y+9,n);else prize(c,x+9,y+9,key,g.time);
+       if(key==='tea'&&a.feast>0){r(c,cream,x+21,y+5,2,7);r(c,cream,x+25,y+5,2,7)}
+       else text(c,String(Math.ceil(n)),x+24,y+6,gold);
      }
-     return x
+     return
    }
    r(c,'#1a333d',7,30,135,2);
    const full=a.feast>0;
@@ -6934,19 +7001,24 @@ const Outdoor=(()=>{
      for(let j=0;j<13;j++)d(c,cream,x+sin(7*j)*q.fade*76,210-sin(q.fade*4)*abs(cos(j))*30,2)
    }else Actors.hero(c,x,y,q.vx<0&&!win?-1:1,t,q.water?'swim':tree&&enter>0?'jump':win||enter>0?'run':q.floor?(abs(q.vx)>6?'run':'idle'):q.vy<0?'jump':'fall');
    c.restore();
-   const top=(g.insets?.top||0)+8;
-   plate(c,8+(g.insets?.left||0),top,64,20,ink);
-   text(c,'+'+q.earned,40+(g.insets?.left||0),top+7,gold);
-   const half=owl?82:68;
-   plate(c,w/2-half,top,2*half,21,ink);text(c,q.name,w/2,top+4,cream);
-   r(c,'#36535c',w/2-58,top+15,116,3);r(c,mint,w/2-58,top+15,116*q.x/q.end,3);
+   const {cx,top:dy,span,left}=Draw.hudFrame(w,g);
+   const top=dy+8;
+   plate(c,8+left,top,64,21,ink);
+   text(c,'+'+q.earned,40+left,top+7,gold);
+   const half=min(owl?82:69,F(span/2)-91);
+   const names=Draw.caption(q.name,half*2,8),height=21+(names.length-1)*10;
+   plate(c,cx-half,top,2*half,height,ink);
+   names.forEach((name,i)=>text(c,name,cx,top+4+i*10,cream));
+   r(c,'#36535c',cx-half+8,top+height-7,half*2-16,3);
+   r(c,mint,cx-half+8,top+height-7,R((half*2-16)*min(1,q.x/q.end)),3);
 
    let hint=q.age<2.8?q.tip:'';
    if(lead>1.3)hint=({pan:'С Аршана на сковородке',owl:'Над Байкалом на чайке',tree:'Перо поднимает над лесом',fish:'Впереди Байкал',cave:'Под берегом открылся грот'})[k];
    if(owl&&q.result==='fall')hint='Конец полёта · +'+q.earned;
    else if(q.result)hint=win?(fish?'Переправа +30':''):(q.result==='crash'?'В сугроб!':fish?'Ныряем!':'');
    if(hint){
-     const h=hint.length*6+15;plate(c,(w-h)/2,top+25,h,16,ink);text(c,hint,w/2,top+30,cream)
+     const h=max(half*2,hint.length*6+18),y=top+height+3;
+     plate(c,cx-h/2,y,h,18,ink);text(c,hint,cx,y+5,cream)
    }
  }
  function arrive(c,x,y,g){
@@ -7933,10 +8005,6 @@ const CrossingArt=(()=>{
      }else Actors.hero(c,x-(rail?3:0),R(feet),1,t,p.floor?'idle':p.force>0?'jump':'fall');
    }
    c.restore();
-   if(a.wait>.1){
-     const label=g.check?'С привала':rail?'Собирай золото Колчака':'С дрезины на плот',box=label.length*6+21;
-     plate(c,R((w-box)/2),76,box,19,ink);text(c,label,w/2,82,gold)
-   }
    if(g.age<.33){c.save();c.globalAlpha=1-g.age/.33;r(c,rail?'#ffd18e':'#8efadb',0,0,w,270);c.restore()}
    if(a.exit){
      c.save();c.globalAlpha=clamp(rail?(a.exit-1.77)/.39:a.exit/.28,0,1);
@@ -8640,17 +8708,20 @@ const TrailArt=(()=>{
    }
    const exit=a.end-b-35;
    if(exit<w+22){plate(c,exit-21,113,42,18);text(c,'ВЫХОД',exit,118,mint);spark(c,exit,151,5,gold)}
-   const u=R(w/2);
-   plate(c,u-86,8,172,26);text(c,a.title.toUpperCase(),u,13,ivory);
-   r(c,'#30505a',u-77,25,154,3);r(c,a.remaining<4?'#ff6657':mint,u-77,25,154*a.remaining/18,3);
-   const x0=8+(f.insets?.left||0);plate(c,x0,8,79,21);text(c,Math.ceil(a.remaining)+' С',x0+19,15,gold);text(c,'+'+a.earned,x0+56,15,mint);
+   const {cx:u,span,top,left}=Draw.hudFrame(w,f);
+   const half=min(86,F(span/2)-91),bar=2*half-18;
+   plate(c,u-half,top+8,half*2,26);text(c,a.title.toUpperCase(),u,top+13,ivory);
+   r(c,'#30505a',u-half+9,top+25,bar,3);r(c,a.remaining<4?'#ff6657':mint,u-half+9,top+25,R(bar*a.remaining/18),3);
+   const x0=8+left;plate(c,x0,top+8,79,21);text(c,Math.ceil(a.remaining)+' С',x0+19,top+15,gold);text(c,'+'+a.earned,x0+56,top+15,mint);
    if(a.spiked){
-     plate(c,x0,32,f.maxHearts*10+10,15);
-     for(let i=0;i<f.maxHearts;i++)Draw.heart(c,x0+6+i*10,37,i<f.hearts)
+     plate(c,x0,top+32,f.maxHearts*10+10,15);
+     for(let i=0;i<f.maxHearts;i++)Draw.heart(c,x0+6+i*10,top+37,i<f.hearts)
    }
    if(t<(a.spiked?1.55:3)){
      const msg=a.water?'ВЕДИ МИР-1 · БЕРИ КРИСТАЛЛЫ':a.hut?'ПРЫГАЙ ПО БЕЛКАМ ДО ×10':'БЕРЕГИСЬ ШИПОВ ПОД УСТУПАМИ';
-     plate(c,u-94,39,188,16);text(c,msg,u,44,gold)
+     const lines=Draw.caption(msg,span-164),size=max(2*half,...lines.map(s=>s.length*6+18));
+     plate(c,u-size/2,top+37,size,18+10*(lines.length-1));
+     lines.forEach((s,i)=>text(c,s,u,top+42+i*10,gold))
    }
  }
  return {icon,mir,room,swing,trail,blizzard,rage,power,combo}
@@ -8926,8 +8997,7 @@ const Runner=(()=>{
      }
    }
    if(q.lead>1.02)return;
-   const left=f.insets?.left||0,safe=w-left-(f.insets?.right||0);
-   const cx=R(left+safe*.54),y=8+(f.insets?.top||0);
+   const {cx,top}=Draw.hudFrame(w,f),y=top+8;
    const width=110, x=cx-width/2;
    plate(g,x,y,width,25,ink);
    if(ready)plate(g,x+2,y+2,width-4,21,color);
@@ -8977,32 +9047,34 @@ const Runner=(()=>{
   Actors.hero(g,a.hero,R(a.y),1,t,a.y<218?'jump':a.velocity?'run':'idle');
   omul(g,x,y,t*13,Math.max(0,Math.sin(t*4)));
   g.save();
-  if(f.insets)g.translate(f.insets.left,f.insets.top);
+  const {left,top,mid,span}=Draw.hudFrame(w,f);
+  g.translate(left,top);
   plate(g,8,8,99,21);text(g,f.meters+' М',36,15,frost);text(g,'+'+(Math.floor(f.meters/10)+(a.prize||0)),80,15,gold);
   // Three lit chevrons indicate top speed without covering the road.
   const pace=a.initial?Math.floor(a.velocity/a.initial):1+Math.floor((a.velocity-(f.easy?128:156))/(f.easy?60:96));
   if(a.velocity&&a.initial){
-    plate(g,110,8,33,21,pace===3?'#8b3626':ink);
-    text(g,pace+'×',126,15,pace===3?'#ffea8b':gold)
+    const small=span<404,x=small?8:110,y=small?32:8;
+    plate(g,x,y,33,21,pace===3?'#8b3626':ink);
+    text(g,pace+'×',x+16,y+7,pace===3?'#ffea8b':gold)
   }else if(a.velocity){
     for(let i=0;i<3;i++){
       const u=114+i*9,color=i<pace?(i===2?'#ff8b45':gold):'#445e53';
       Forest.chevron(g,u+2,18,'right',color,4,ink)
     }
   }
-  g.restore();
   if(a.age<2){
-   plate(g,R(w/2)-144,57,288,46);text(g,'ОМУЛЬ ВЫШЕЛ НА БЕРЕГ!',w/2,64,gold,2);
-   text(g,'ЖЁЛТЫЙ СИГНАЛ · ОДНО НАЖАТИЕ',w/2,88,frost)
-  }else if(a.age<5){plate(g,R(w/2)-81,38,162,20);text(g,'10 М  +1 ОЧКО',w/2,44,gold)}
+   plate(g,mid-144,57,288,46);text(g,'ОМУЛЬ ВЫШЕЛ НА БЕРЕГ!',mid,64,gold,2);
+   text(g,'ЖЁЛТЫЙ СИГНАЛ · ОДНО НАЖАТИЕ',mid,88,frost)
+  }else if(a.age<5){plate(g,mid-81,36,162,20);text(g,'10 М  +1 ОЧКО',mid,42,gold)}
   else if(a.initial&&pace===1&&a.velocity/a.initial>1.79){
-    plate(g,R(w/2)-116,38,232,21);text(g,'ОДИН ПРЫЖОК НА ВСЮ ГРУППУ КАМНЕЙ',w/2,45,frost)
+    plate(g,mid-105,36,210,21);text(g,'ОДИН ПРЫЖОК НА ВСЮ ГРУППУ КАМНЕЙ',mid,43,frost)
   }
-  else if(a.forks?.some(z=>z.x-b<w+10&&z.x-b>a.hero&&z.x-b-a.hero<a.velocity*1.1)&&a.age<28){plate(g,R(w/2)-104,38,208,21);text(g,'ВЕРХНИЙ МОСТ ДАЁТ БОНУС',w/2,45,gold)}
+  else if(a.forks?.some(z=>z.x-b<w+10&&z.x-b>a.hero&&z.x-b-a.hero<a.velocity*1.1)&&a.age<28){plate(g,mid-104,36,208,21);text(g,'ВЕРХНИЙ МОСТ ДАЁТ БОНУС',mid,43,gold)}
   else if(a.age<(f.easy?14:10)&&a.obstacles.some(o=>o.type===3&&o.x-b>a.hero-30)){
-    plate(g,R(w/2)-88,38,176,21);
-    text(g,'ПОД ВЕТКОЙ НЕ ПРЫГАЙ',w/2,45,gold)
+    plate(g,mid-88,36,176,21);
+    text(g,'ПОД ВЕТКОЙ НЕ ПРЫГАЙ',mid,43,gold)
   }
+  g.restore()
  }
  return {draw,omul,obstacle}
 })();
@@ -11228,7 +11300,11 @@ const Journal=(()=>{
    }else if(i%4===0&&track.length<54001)track.push(String.fromCharCode(32+Math.round(a.y)))
  }
  function busy(f){
-   return f.mode!=='playing'||f.room||f.trip||f.arrival||f.chase?.reveal||f.rewardNote||f.toastTime>0||f.ride?.warning||f.age<4||f.grizzly?.active||f.stage===BOSS&&!f.chase
+   const a=f.outing;
+   const tip=a?.hintAt!=null&&!a.served&&f.age>=a.hintAt&&f.age<a.hintAt+3.4;
+   const bird=a?.owlAt&&!a.owl&&f.player.x>a.owlAt-155&&f.player.x<=a.owlAt+120;
+   return f.mode!=='playing'||f.room||f.trip||f.arrival||f.chase?.reveal||f.rewardNote||f.toastTime>0||
+      f.ride?.warning||f.ride?.wait>.1||tip||bird||f.stage===1&&f.air<=4||f.age<4||f.grizzly?.active||f.stage===BOSS&&!f.chase
  }
  function tick(f){
    if(f.chase)record(f);
@@ -11242,9 +11318,11 @@ const Journal=(()=>{
  }
  function notice(c,w,f){
    if(!queue.length||busy(f))return;
-   const [label,,item]=medals[queue[0]],x=Math.round(w*.5),y=58-Math.round(8*Math.max(0,1-age*6));
-   Draw.plate(c,x-85,y,170,24);Draw.item(c,x-72,y+12,item);
-   Draw.text(c,label.toUpperCase(),x+6,y+9,'#ffde84')
+   const {cx:x,top,limit}=Draw.hudFrame(w,f);
+   const [label,,item]=medals[queue[0]],y=top+(f.chase?62:f.stage===1?53:32);
+   const size=Math.min(limit,170),rows=Draw.caption(label,size,30),h=22+10*(rows.length-1);
+   Draw.plate(c,x-size/2,y,size,h);Draw.item(c,x-size/2+12,y+h/2,item);
+   rows.forEach((s,i)=>Draw.text(c,s,x+9,y+7+10*i,'#ffde84'))
  }
  function badge(){
    return fresh.length?medals[fresh[fresh.length-1]][0]+(fresh.length>1?' +'+(fresh.length-1):''):''
