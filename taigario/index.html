@@ -435,7 +435,11 @@ const Actors = (() => {
       boot(2,-3,true);
       hikerHead(0,-27,closed,true,wind);
       matrix(-6,-13,['hrrmmrrrrrrR','RrrrRrrrrRhh']);
-      arm(-4,-10,8,1,true)
+      // Bent sleeve, with the mitten resting forward on the neck.
+      matrix(-4,-10,[
+        '.ayyyg','.ayggggo','..ayyyggggga','...aoooggynnn',
+        '.....aaaanuttd','..........nddD','...........Dn'
+      ])
     })
   }
   function hero(c,x,y,face,t,state='idle',s=1){
@@ -1328,7 +1332,11 @@ const Actors = (() => {
       boot(2,-3,true);
       hikerHead(0,-27,closed,true,wind);
       matrix(-6,-13,['hrrmmrrrrrrR','RrrrRrrrrRhh']);
-      arm(-4,-10,8,1,true)
+      // Bent sleeve, with the mitten resting forward on the neck.
+      matrix(-4,-10,[
+        '.ayyyg','.ayggggo','..ayyyggggga','...aoooggynnn',
+        '.....aaaanuttd','..........nddD','...........Dn'
+      ])
     })
   }
   function hero(c,x,y,face,t,state='idle',s=1){
@@ -6320,9 +6328,53 @@ const Excursion=(()=>{
      r(u,far?blue:rim,far?-2-k*.72:k,far?h*.92-3:h,2,1)
    }
    if(!far){
-     // Round the shoulder into the bird's white breast.
-     r(u,snow,4,0,3,5);r(u,snow,3,2,2,2);
-     r(u,sky,1,6,4);r(u,sky,-1,7,3)
+     // Light rolls around the shoulder and sweeps back under the coverts.
+     // The short inner feathers overlap the breast across the whole stroke.
+     const rows=f<-2?[
+       '     hhWWWWWWWW',
+       '    sshhhWWWWW',
+       '  sssshhhhhWWWW',
+       '  assssssshhhWWW',
+       '   aasssassshhWW',
+       '    aaaaasssshWW',
+       '   sbbbbaaaashWW',
+       '     sssbaaasss',
+       '        sssss'
+     ]:f===-2?[
+       '    hhWWWWWWWWW',
+       ' sssshhhhWWWWW',
+       'aassssshhhhhhWW',
+       'aaassssssssshhWW',
+       ' aasssaaassashWW',
+       '  aaaaaasssaashWW',
+       '  sbaabbaaasssW',
+       '   ssbbaaassss',
+       '      sssssss'
+     ]:f<2?[
+       '     WWWWWWW',
+       '      WWWWWWWWW',
+       '  hhhWWWWhhhhWWW',
+       'hhhhhWhhhhssshWW',
+       'ssshhhsssssaashWW',
+       'ssssssaaasaashWW',
+       'aaasaabbbaashhWW',
+       'ssaaabbaaasssss',
+       'aaabbaassssss'
+     ]:[
+       '',
+       '       WWWWWWW',
+       '     WWWWWWWWWW',
+       '   WWWWhhhhhhhWW',
+       '  WWWhhhhsssshWW',
+       ' WhhhhssssaashWW',
+       '  sssssaaaashhWW',
+       '  ssaaabbaassss',
+       '    aabbaasss'
+     ];
+     const tones={W:snow,h:'#e3f3f5',s:sky,a:mid,b:shade};
+     rows.forEach((row,i)=>[...row].forEach((ch,j)=>{
+       if(tones[ch])r(u,tones[ch],j-8,i-1)
+     }))
    }
    return u.canvas
  }
@@ -6337,7 +6389,7 @@ const Excursion=(()=>{
    const [back,front]=frames.get(f);
    c.save();c.translate(R(x),R(y));c.scale(face,1);
    c.drawImage(back,-37,-29);
-   if(rider)Actors.rider(c,-3,6,t);
+   if(rider)Actors.rider(c,-4,5,t);
    c.drawImage(front,-37,-29);
    c.restore()
  }
