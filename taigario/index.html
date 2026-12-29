@@ -3589,7 +3589,7 @@ const Routes=(()=>{
 // The same obstacle queue is used on every screen and in the server replay.
 // Seconds from contact. Cues and animation share one clock even at low frame rates.
 const ESCAPE={gulp:.60,ram:1.42,launch:1.62,land:2.52,second:2.94,vault:3.14,end:4.48};
-const RULES_VERSION=33;
+const RULES_VERSION=34;
 function createChase(season,easy,version=RULES_VERSION){
   const classic=version===5,oldFinish=version<8,modern=version>=9;
   let seed=(Number(season.replace('-',''))*997)>>>0;
@@ -5073,6 +5073,7 @@ const Chapter=(()=>{
    if(s===11)return battle(g,k,dt,sound,hurt,burst);
    for(const a of c.pieces){
      const x=a.x,y=a.y;
+     if(g.version>=34&&(a.type==="float"||a.type==="bridge"))a.lastTop=y;
      if(a.type==='float'){a.y=a.base+sin(t*2+a.i)*7;a.x=(a.root??=x)+sin(t*1.6+a.i)*9}
      if(a.type==='bridge')a.y=a.base+sin(3*t+a.i)*3;
      if(a.type==='crack'&&a.start){
@@ -5106,7 +5107,7 @@ const Chapter=(()=>{
    p.x=clamp(p.x+dt*(p.vx+(p.launch?0:c.wind)*(p.floor?15:55)),10,g.end-11);
    p.y+=dt*p.vy;p.floor=false;p.ride=null;
    for(const a of c.pieces){
-     if(p.vy<0||p.x<a.x-5||p.x>a.x+a.w+5||a.y<prev-.01||p.y<a.y||a.type==='crack'&&a.y>a.base+5)continue;
+     if(p.vy<0||p.x<a.x-5||p.x>a.x+a.w+5||max(a.lastTop??a.y,a.y)<prev-.01||p.y<a.y||a.type==='crack'&&a.y>a.base+5)continue;
      p.y=a.y;p.vy=0;p.floor=true;p.ride=a;
    }
    if(p.floor){
@@ -5528,7 +5529,8 @@ function adventure(sound=()=>{},customOrder=null){
       if(platform.hidden||platform.falling)continue;
       const [x,y,w]=platform;
       if(p.x+6<x||p.x-6>x+w)continue;
-      let floorY=y,wasY=y;
+      // A rising swing can cross the player between ticks. Compare both surfaces.
+      let floorY=y,wasY=platform.previousY===undefined?y:max(y,platform.previousY);
       if(g.version>=14&&g.stage===3&&!platform.bridge){
         const slope=Trails.ice.find(([u])=>u>=x&&u<x+w);
         if(slope){floorY-=Trails.bankRise(p.x-slope[0],slope[1]);wasY-=Trails.bankRise(startX-slope[0],slope[1])}
@@ -5652,6 +5654,7 @@ function adventure(sound=()=>{},customOrder=null){
       if(!a.bridge)continue;
       if(a.swing){
         const old=a[0],phase=sin(g.time*2.7+a.anchor);
+        if(g.version>=34)a.previousY=a[1];
         a[0]=a.anchor+a.swing*phase;a[1]=a.base-phase*phase*7;
         if(p.floor&&p.ride===a){p.x+=a[0]-old;p.y=a[1]}
       }
