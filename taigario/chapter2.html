@@ -5046,8 +5046,8 @@ const Shore=(()=>{
      h.windup=max(0,h.windup-d);h.drawBack=1-h.windup/hold;
      h.x=h.aim-h.face*5*h.drawBack;h.run=false;h.hop=0;
      if(!h.windup){
-       if(dx*h.face>29&&abs(dx)<228){
-         g.chapter.pebbles.push({a:h.a,x:h.x+13*h.face,y:h.a.y-22,vx:h.face*(g.easy?146:187),vy:-21,bounces:0});
+       if(dx*h.face>35&&abs(dx)<228){
+         g.chapter.pebbles.push({a:h.a,x:h.x+20*h.face,y:h.a.y-24,vx:h.face*(g.easy?146:187),vy:-21,bounces:0});
          sound('swish')
        }
        h.rest=2.9;h.drawBack=0
@@ -11182,11 +11182,11 @@ const Spirit=(()=>{
    if(k==='otter'&&!(h.rest>1.12)){
      const q=h.drawBack||0,play=h.run?0:max(0,sin(h.age*6));
      const lift=sin(PI*q*.76);
-     const u=x+h.face*(14-4*lift),v=base-8-(q?19*lift:11*play*play);
+     const u=x+h.face*(24-6*lift),v=base-8-(q?23*lift:18*play*play);
      if(q){
-       const elbow=x+6*h.face,paw=R(v+5);
-       l(c,ink,elbow,base-7-10*lift,u-2,paw-1,4);
-       l(c,'#b96433',elbow+1,base-6-10*lift,u-1,paw,2);
+       const elbow=x+10*h.face,paw=R(v+5);
+       l(c,ink,elbow-2,base-6-10*lift,u-2,paw-1,4);
+       l(c,'#b96433',elbow-1,base-5-10*lift,u-1,paw,2);
        d(c,ink,u,paw,5,2);d(c,'#bb6533',u,paw,4,1);
        r(c,'#ffe19b',u-2,paw,3);
        spark(c,u+9*h.face,v-3,2+F(q*4),sun)
