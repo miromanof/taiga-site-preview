@@ -235,6 +235,10 @@ canvas.keyIcon{display:inline-block;width:.87em;height:.87em;vertical-align:-.08
 #dialog.result #items>div:not(#trophies) canvas{height:1.30em}
 #dialog.result #totals{padding:.32em .45em}
 #dialog.result #resultBody #detail{height:100%;gap:.14em;line-height:1.15;padding:.42em .76em}
+#detail .miniBreakdown{font-size:.77em;color:#9beaca;white-space:nowrap;margin:.06em 0 .22em}
+#dialog.result #resultBody #detail:has(>div:nth-child(10)){font-size:.81em;gap:.07em}
+#dialog.result #resultBody #detail:has(>div:nth-child(11)){font-size:.8em;line-height:1.05;gap:.04em;padding-block:.15em}
+#dialog.result:has(#detail:not([hidden])) #dialogTitle{margin:0 auto .32em}
 #dialog.result #badge{font-size:.95em}
 #dialog.result #greeting{font-size:.96em}
 #switchScore{color:#a8e8ce;border-bottom:1px dashed #7cae9e;margin:.35em 0 0;padding:.24em .55em;font-size:.92em}
@@ -5084,6 +5088,8 @@ const Shore=(()=>{
      if(a.upper||!actors)continue;
      for(const [j,type] of actors.split(' ').entries()){
        if(g.easy&&(j>0||a.i%4===1&&type!=='otter'&&type!=='viper'))continue;
+       // One ground opponent is enough on the run-up to the long swing.
+       if(g.easy&&g.stage===7&&a.i===7&&type==='swift')continue;
        c.danger.push({a,type,x:a.x+a.w/2,y:a.y-12,age:0});
      }
    }
@@ -5194,6 +5200,8 @@ const Shore=(()=>{
      if(k==='bee'){
        const pair=a.i===2||a.i===5||a.i===9||a.i===13;
        h.x=m+(pair?-31:0)+sin(pace)*(pair?14:min(56,range));
+       // After the second camp, keep the near lip of the landing clear.
+       if(g.easy&&g.stage===7&&a.i===13)h.x=m+8+sin(pace)*15;
        h.y=a.y-(a.type==='stall'?97:49)+cos(3*t)*12
      }
      if(k==='vole'&&g.stage===7&&[2,5,9,13].includes(a.i))h.x=m+40+sin(pace)*17;
@@ -5202,7 +5210,10 @@ const Shore=(()=>{
        const ground=a.type==='crack'?a.base:a.y;
        h.x=m+sin(v)*min(104,a.w*.51);h.y=ground-(a.type==='stall'||a.type==='lift'?106:64)+sin(v*2)*28;
        if(k==='hawk')h.y-=12;
-       if(!h.swoop&&p.x>m-179&&p.x<m+30){h.swoop=t;h.from=h.x;h.startY=h.y}
+       // Let walkers clear the first animal before the next bird dives.
+       const late=g.easy&&g.stage===9&&a.i===4;
+       if(late)h.y-=27;
+       if(!h.swoop&&p.x>m-(late?91:179)&&p.x<m+30){h.swoop=t;h.from=h.x;h.startY=h.y}
        if(h.swoop){
          const q=clamp((t-h.swoop)/1.52,0,1),dip=sin(Math.PI*q)**2;
          h.x=h.x*q+(1-q)*h.from-54*dip;
@@ -5464,7 +5475,7 @@ const Harvest=(()=>{
        if(hypot(f.x-x-dx*s,f.y-y-dy*s)>23)continue;
        if(!recorded&&i<strokes){k.recordCut?.(segment);recorded=true}
        f.cut=true;a.count++;a.chain++;a.comboTime=t+.32;
-       const score=min(5,1+a.chain);a.points+=score;g.extras+=score;
+       const score=min(5,1+a.chain);a.points+=score;g.extras+=score;g.miniPoints.fruit+=score;
        if(!cutSound){sound(a.chain<2?'swish':'pickup');cutSound=true}
        for(const side of [-1,1])a.pieces.push({...f,x:f.x+side*4,vx:f.vx*.48+side*89,vy:f.vy*.31-95,side,rot:0});
        for(let j=0;j<16;j++)a.juice.push({kind:f.kind,x:f.x,y:f.y,vx:cos(j*2.39)*(45+j*10),vy:sin(j*2.39)*(68+j*8)-61,left:.28+.018*j})
@@ -5567,7 +5578,7 @@ const Chapter=(()=>{
    Shore.lift(g,a,prev,Shore.swimY(a,g.age)-11+(dx< -17?4:0),dx,32,sound,burst);
    if(p.x>=a.to&&p.floor){
      a.won=a.elapsed<a.limit;
-     if(a.won)g.extras+=a.bonus;
+     if(a.won){g.extras+=a.bonus;g.miniPoints.race+=a.bonus}
      begin(g,'dive',sound)
    }
  }
@@ -5672,7 +5683,7 @@ const Chapter=(()=>{
      const val=hits.length*3+(hits.length>1?6:0);
      for(const b of hits)b.shot=true;
      a.card={x:a.x,y:a.y,hits:hits.map(b=>({...b})),val,at:a.age};
-     a.points+=val;g.extras+=val;g.album+=hits.length
+     a.points+=val;g.extras+=val;g.miniPoints.photo+=val;g.album+=hits.length
    }
    a.held=k.up;
    if(!a.shots||a.age>=18){a.done=4.25;sound('bubbles')}
@@ -5872,6 +5883,7 @@ function adventure(sound=()=>{},customOrder=null){
     if(stage===BOSS)tell('Дождись стрелки над ежом',3)
   }
   function start(easy=false,season='2026-12',mirLost=false){
+    g.miniPoints={fruit:0,photo:0,race:0};
     g.newFoods=[0,0,0,0];g.ninaShot=false;g.album=0;g.hatCaught=false;
     route=customOrder||(g.version>=33?LONG_ORDER:g.version>=23?STAGE_ORDER:OLD_ORDER);
     g.magnetHint=false;g.pies=g.smoked=0;
@@ -11903,7 +11915,14 @@ const Backroads=(()=>{
  function fractures(g,a,x,y,t){
    // Static hairlines first, then branching splits grow out from the player's foot.
    const rnd=seed(a.i*373+277),w=a.w;
+   const left=a.hold-(t-a.start),warning=a.start&&left<.37;
    const stroke=(u,v,z,h,heavy=0)=>{
+     if(warning&&heavy){
+       l(g,'#093061',x+u,y+v,x+z,y+h,5);
+       l(g,left<.16?'#ffcb71':'#64f8ff',x+u,y+v,x+z,y+h,3);
+       l(g,'#ffffff',x+u,y+v,x+z,y+h);
+       return
+     }
      l(g,heavy?'#112154':'#1c5395',x+u,y+v,x+z,y+h,1+heavy);
      l(g,heavy?'#e7fdff':'#8eedff',x+u-1,y+v-1,x+z-1,y+h-1)
    };
@@ -11920,7 +11939,7 @@ const Backroads=(()=>{
      const reach=(dir<0?origin:w-origin)*min(1,q*1.35+.06);
      for(let j=0;j<26&&Math.abs(u-origin)<reach;j++){
        const z=origin+dir*min(reach,Math.abs(u-origin)+7+rnd(10)),h=4+rnd(10);
-       stroke(u,v,z,h,q>.61&&j%3===0?1:0);
+       stroke(u,v,z,h,warning||q>.61&&j%3===0?1:0);
        if(j%2===1){
          const edge=j%4===1?1:20,tip=clamp(u+dir*(2+rnd(6)),1,w-2);
          stroke(u,v,tip,(v+edge)/2);
@@ -14504,7 +14523,10 @@ function finishView(){
   Actors.basket($('basketIcon').getContext('2d'),9,16);
   const record=journey,entry=leagueRun,place=$('place');
   const line=(label,amount)=>'<div><span>'+label+'</span><b>'+amount+'</b></div>';
-  $('detail').innerHTML=line('Сбор и охота',points-(f.deliveries||0)-(f.doubles||0)+(f.penalty||0)-bonusScore(f)+(f.extras||0)-(f.chasePrize||0)-20*(f.cones+f.chest)-(f.photo?50:0))+
+  const {fruit,photo,race}=f.miniPoints,mini=fruit+photo+race;
+  $('detail').innerHTML=line('Сбор и охота',points-(f.deliveries||0)-(f.doubles||0)+(f.penalty||0)-bonusScore(f)+(f.extras||0)-(f.chasePrize||0)-20*(f.cones+f.chest)-(f.photo?50:0)-mini)+
+    line('Мини-игры','+'+mini)+
+    '<div class="miniBreakdown"><span>Фрукты '+fruit+'</span><span>Фотоохота '+photo+'</span><span>Гонка '+race+'</span></div>'+
     (f.deliveries?line('Доставка бухлера','+'+f.deliveries):'')+(f.doubles?line('Еда ×2','+'+f.doubles):'')+
     (f.photo?line('Фотоохотник','+50'):'')+
     line('Тайники '+(f.cones+f.chest)+' × 20','+'+20*(f.cones+f.chest))+
