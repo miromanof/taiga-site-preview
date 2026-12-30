@@ -5179,7 +5179,22 @@ const Shore=(()=>{
     planks:xs.map((x,i)=>({x,home:x,y:204-i*48,i,spring:[5,13,22].includes(i),cracked:[1,7,10,16,19,24,27].includes(i),move:[4,9,14,18,23,26].includes(i)})),
     birds:[6,11,17,21,26].map((i,j)=>({x:0,y:204-i*48-20,i,j}))})
  }
+ // Keep the summit in frame through the last leap, the catch and the landing.
+ function finishClimb(g,a,sound){
+   const h=a.catchHat,b=a.planks.at(-1),elapsed=a.age-h.at;
+   const u=clamp(elapsed/h.lift,0,1),v=clamp((elapsed-h.lift)/.63,0,1);
+   const slide=u*u*(3-2*u),rise=u*(1.32-.32*u);
+   a.x=h.x+(h.hat-h.x)*slide+(b.x-h.hat)*v*v*(3-2*v);
+   a.y=h.y+(h.seat-h.y)*rise+(b.y-h.seat)*v*v-62*v*(1-v);
+   a.tilt=h.tilt*(1-slide);
+   a.vy=v===0?-1:2*(b.y-h.seat+62)*v-62;
+   if(u===1&&!a.won){
+     a.won=g.hatCaught=true;g.extras+=60;sound('treasure')
+   }
+   if(v===1){a.done=.88;a.vy=0;sound('land')}
+ }
  function climb(g,a,k,dt,sound){
+   if(a.catchHat)return finishClimb(g,a,sound);
    const prev=a.y,t=a.age;
    a.vx=toward(a.vx,((k.right?1:0)-(k.left?1:0))*176,dt*1050);
    a.x=clamp(a.x+a.vx*dt,12,388);
@@ -5204,12 +5219,16 @@ const Shore=(()=>{
    const wind=t*2.35+.63*sin(t*1.47),crest=clamp((-a.cam-1020)/250,0,1);
    const cx=200+71*crest;
    a.hat=cx+(116-82*crest)*sin(wind)+9*sin(wind*2.43);
-   a.hatY=204-a.planks.length*48+13*cos(2*wind)+5*sin(wind*3);
+   a.hatY=a.planks.at(-1).y-82+7*cos(2*wind)+4*sin(wind*3);
    a.airY=max(a.hatY-a.cam,62+18*sin(2*wind)+4*cos(3.2*t));
    a.tilt=cos(wind)*.48+.18*sin(5*t);
-   if(a.best===a.planks.length-1&&abs(a.y-18-a.hatY)<26&&abs(a.x-a.hat)<32){a.won=g.hatCaught=true;g.extras+=60;sound('treasure')}
-   if(a.won)a.done=1.65;
-   else if(a.y-a.cam>282||t>48){
+   // The brim is at screen height airY. Catch it on the way UP, in the same
+   // coordinates that are drawn, even when the camera is following a retry.
+   const seat=a.cam+a.airY+26,gap=a.y-seat;
+   if(a.best===a.planks.length-1&&a.vy<0&&gap>4&&gap<=34&&abs(a.x-a.hat)<32){
+     a.catchHat={at:t,x:a.x,y:a.y,hat:a.hat,seat,tilt:a.tilt,face:a.vx>=0?1:-1,lift:max(.15,gap/170)};
+     sound('swish')
+   }else if(a.y-a.cam>282||t>48){
      a.fallY=a.y-a.cam;a.done=.64;sound('swish')
    }
  }
@@ -5395,25 +5414,31 @@ function previewSpawn(g,zone,sound){
     const x=ledge.x+ledge.w-19;
     Object.assign(g.player,{x,y:ledge.y,ride:ledge});
     g.cam=x-g.width*.31;
-  }else if(id==='photo'||id==='hat'){
+  }else if(id==='photo'||id==='hat'||id==='catch'){
     // Return from the bonus on its actual approach platform with the nearest save active.
     const c=g.chapter,p=c.side,x=p.x+p.w/2;
     Object.assign(g.player,{x,y:p.y,ride:p});
     g.check=g.stops.filter(cp=>cp.x<=x).length-1;
     g.cam=clamp(x-g.width*.3,0,Math.max(0,g.end-g.width));
     c.used=true;
-    Chapter.begin(g,id,sound)
+    if(id==='catch'){
+      Chapter.begin(g,'hat',sound);
+      const a=g.scene,last=a.planks.at(-1);
+      Object.assign(a,{age:24,x:last.x,y:last.y-44,vy:0,best:last.i-1,cam:last.y-175});
+      for(const b of a.planks)if(b.cracked)b.gone=true
+      Shore.climb(g,a,{},0,sound)
+    }else Chapter.begin(g,id,sound)
   }else if(id==='fruit'||id==='dive'){
     const p=g.chapter.pieces.at(-1);
     Object.assign(g.player,{x:g.end-(id==='dive'?194:36),y:p.y,ride:p});g.cam=Math.min(g.end-g.width,g.player.x-g.width*.31);
     Chapter.begin(g,id,sound)
   }else if(id==='chase'||id==='selfie'){
     // Keep the normal selfie, reveal, chase and walk to the cafe.
-    Chapter.begin(g,'selfie',sound);if(id==='chase'){Object.assign(g.scene,{age:7.57,snap:true,seen:true,rise:true,breakout:true,breach:true,landed:true,rush:true});g.ninaShot=true}
+    Chapter.begin(g,'selfie',sound);if(id==='chase'){Object.assign(g.scene,{age:7.57,snap:true,rise:true,breakout:true,landed:true});g.ninaShot=true}
   }
 }
 function previewStart(id){
-  const spot={otter:['otter','Выдра',8],fox:['fox','Лиса',10],swing:['swing','Качели',7],race:['race','Гонка с Ниной',10]};
+  const spot={catch:['catch','Прыжок за шапкой',9],otter:['otter','Выдра',8],fox:['fox','Лиса',10],swing:['swing','Качели',7],race:['race','Гонка с Ниной',10]};
   previewStop=(Object.hasOwn(spot,id)?spot[id]:null)||previewStops.find(([key])=>key===id)||['chef','Начало',BOSS];
   release();previous=acc=0;
   start(false);
@@ -5532,7 +5557,8 @@ const Chapter=(()=>{
     else sound(kind==='dive'?'fracture':'finish')
  }
  function finishSide(g,sound){
-   g.scene=null;g.player.safe=1;g.player.vx=0;g.player.held=true;sound('land')
+   if(!g.scene.won)sound('land');
+   g.scene=null;g.player.safe=1;g.player.vx=0;g.player.held=true
  }
  function scene(g,k,dt,sound,zone){
    const a=g.scene;a.age+=dt;
@@ -5562,18 +5588,15 @@ const Chapter=(()=>{
      if(a.age>=1.85)zone(11)
    }else if(a.kind==='selfie'){
      if(a.age>1.55&&!a.snap){a.snap=true;sound('shutter');g.ninaShot=true}
-     if(a.age>3.46&&!a.seen){a.seen=true;sound('startle')}
      if(!a.rise&&a.age>=4.5){a.rise=true;sound('bubbles')}
      if(!a.breakout&&a.age>=5.16){a.breakout=true;sound('splash')}
-     if(!a.breach&&a.age>=5.75){a.breach=true;sound('breach')}
      if(!a.landed&&a.age>=6.16){a.landed=true;sound('land')}
-     if(!a.rush&&a.age>=6.65){a.rush=true;sound('passby')}
      if(a.age>=7.58){
        g.finishTicks=g.ticks-g.roomTicks;g.speedBonus=clamp(925-floor(g.finishTicks/120),0,300);
        const width=max(480,g.width);
        Object.assign(g,{stage:BOSS,scene:null,chapter:null,cam:0,end:width,plats:[[0,220,width]],boss:{life:0,x:width*.62,y:220,pose:'defeat'},fx:[],toastTime:0,omulSeen:true});
-       Object.assign(g.player,{x:width*.48,y:178,face:1,vx:101,vy:-110,safe:0});
-       g.chase=createChase(g.season,g.easy,g.version);sound('rush')
+       Object.assign(g.player,{x:Math.round(width*.56),y:220,face:1,vx:0,vy:0,safe:0});
+       g.chase=createChase(g.season,g.easy,g.version);g.chase.fromShore=true
      }
    }else if(a.age>1.22)zone(g.stage+1)
  }
@@ -10348,7 +10371,7 @@ const OmulReveal=(()=>{
     s.t+=dt;
     const crosses=at=>from<at&&s.t>=at;
     for(const [at,key] of cues){
-      if(!crosses(at))continue;
+      if(!crosses(at)||s.fromShore&&key==='land')continue;
       if(at===split){s.fanfare=false;refreshMusic()}
       sound(key)
     }
@@ -10464,15 +10487,15 @@ const OmulReveal=(()=>{
     }
   }
   function draw(g,w,f){
-    const {t}=f.chase.reveal,still=f.still;
+    const {t,fromShore}=f.chase.reveal,still=f.still;
     if(t>=pass+.18){
       Runner.draw(g,w,f);
       if(t<end)wave(g,w,t);
       return
     }
-    const cam=Draw.camera(f,w),left=f.player.x-cam;
-    const land=clamp(left+Math.sign(f.player.vx)*34,w*.43,w*.71);
-    const flight=fraction(t,0,.89);
+    const cam=Draw.camera(f,w),left=fromShore?R(w*.56):f.player.x-cam;
+    const land=fromShore?left:clamp(left+Math.sign(f.player.vx)*34,w*.43,w*.71);
+    const flight=fromShore?1:fraction(t,0,.89);
     const reveal=ease(t,peek,scare+.08);
     const jump=fraction(t,scare,scare+.46);
     const dash=fraction(t,run,rush+.78);
@@ -10484,24 +10507,27 @@ const OmulReveal=(()=>{
       rect(g,'#0a2234',0,0,w,270);
       g.translate(R(tremor*sin(t*111)),R(tremor*cos(t*89)))
     }
-    Forest.sky(g,w,270,cam+pan,f.time+t);
-    Draw.lodge(g,f.end-cam-34-pan,220,f.time+t);
-    Forest.ground(g,-cam-pan,220,f.end,50);
-    if(w+cam+pan>f.end)Forest.ground(g,f.end-cam-pan,220,480,50);
+    if(fromShore)Spirit.shore(g,w,-38-pan,f.time+t);
+    else{
+      Forest.sky(g,w,270,cam+pan,f.time+t);
+      Draw.lodge(g,f.end-cam-34-pan,220,f.time+t);
+      Forest.ground(g,-cam-pan,220,f.end,50);
+      if(w+cam+pan>f.end)Forest.ground(g,f.end-cam-pan,220,480,50)
+    }
     if(t>split){
       g.globalAlpha=.33*ease(t,split,peek);
       rect(g,'#0b2138',-5,-5,w+10,280);
       g.globalAlpha=1
     }
     if(t<.74){
-      const x=f.boss.x-cam;
+      const x=fromShore?land:f.boss.x-cam;
       for(let i=0;i<20;i++){
         const a=i*PI/10,speed=48+(i%5)*24;
         spark(g,x+cos(a)*speed*t,181+(sin(a)*speed-62)*t+132*t*t,t<.43?3:1,i%2?'#fffcd6':'#ffb942')
       }
     }
     celebrate(g,w,t,still);
-    const stand=land+(max(land,w*.58)-land)*ease(t,split,scare);
+    const stand=fromShore?land:land+(max(land,w*.58)-land)*ease(t,split,scare);
     const x=R(left+(land-left)*flight+(stand-land)+jump*17+dash*(w-stand+36));
     const y=R(178+42*flight-100*flight*(1-flight)-sin(PI*jump)*21);
     const state=flight<1?(flight<.35?'jump':'fall'):t<split?'win':t<scare?'idle':t<run?'scared':'run';
@@ -11384,7 +11410,7 @@ const Spirit=(()=>{
  }
  function hat(c,a,t,u,v){
    const x=a.done?u:a.hat??270,y=a.done?v-26:a.airY??60;
-   if(!a.done){
+   if(!a.done&&!a.catchHat){
      for(let j=0;j<5;j++){
        const q=(t*1.32+j*.29)%1,b=y+sin(j*3+t*4)*8;
        r(c,'#ffe9c4a0',x-17-33*q,b,5+j*2)
@@ -11395,29 +11421,38 @@ const Spirit=(()=>{
      }
    }
    local(c,x,y);
+   const fit=a.catchHat?ease((t-a.catchHat.at)/a.catchHat.lift):0;
+   const half=12-R(4*fit),band=6-R(2*fit),radius=10-R(3*fit);
    const tilt=a.done?0:a.tilt||0;
    // Knit cap tumbling around its brim. Shear rows in integer steps, keeping edges crisp.
-   for(let i=-12;i<=12;i++){
-     const dy=R(i*tilt),h=R(Math.sqrt(max(0,100-i*i)));
+   for(let i=-half;i<=half;i++){
+     const dy=R(i*tilt),h=R(Math.sqrt(max(0,radius*radius-i*i))*(1-.18*fit));
      if(h){
        r(c,ink,i,dy-h,1,h+3);
        r(c,i%3?'#ffae22':'#f58314',i,dy-h+2,1,h+1);
        r(c,'#ffe96b',i,dy-h+2,1,2)
      }
-     r(c,ink,i,dy+1,1,6);r(c,'#b43618',i,dy+2,1,4);
-     r(c,'#ff6731',i,dy+2,1,2);if(!(i%4))r(c,sun,i,dy+2,1,2)
+     r(c,ink,i,dy+1,1,band);r(c,fit>.65?'#eb8e13':'#b43618',i,dy+2,1,band-2);
+     r(c,fit>.65?'#ffcd37':'#ff6731',i,dy+2,1,2);if(!(i%4))r(c,sun,i,dy+2,1,2)
    }
-   const x0=R(tilt*11);d(c,ink,x0,-11,5);d(c,'#ffbf27',x0,-11,4);d(c,'#fff299',x0-1,-12,2);
+   const x0=R(tilt*11),y0=R(-11+6*fit),pom=5-R(2*fit);
+   d(c,ink,x0,y0,pom);d(c,'#ffbf27',x0,y0,pom-1);d(c,'#fff299',x0-1,y0-1,max(1,pom-3));
    c.restore()
  }
- function breach(c,w,t){
-   // Track the bank until the exact first frame of the interactive chase.
-   const run=ease((t-1.42)/1.66),pan=R((w*.49+64)*run),bank=R(.49*w)-pan;
-   const startX=bank-81,startY=235,air=clamp(t-.66,0,1);
-   const landX=R(w*.49)+49;
-   const hx=R(t<.66?startX-40*(1-t/.66):t<1.66?startX+130*air:landX-pan+(174+15)*ease((t-1.66)/1.42));
-   const hy=R(t<.66?271-36*t/.66:startY-446*air*(1-air)-17*air);
-   Forest.sky(c,w,270,-bank-64,t-3.08);
+ // Both sides of the victory cue share one scrolling piece of ground.
+ function shore(c,w,bank,t){
+   Forest.sky(c,w,270,-bank,t);
+   for(let x=bank;x<w;x+=480)Forest.ground(c,x,220,480,50)
+ }
+ function breach(c,w,t,clock){
+   const edge=R(w*.34),air=clamp(t-.66,0,1),p=clamp((t-1.66)/1.42,0,1);
+   // Coast to a stop over the last few strides without sliding backwards.
+   const run=p<.82?p/.91:1-(1-p)**2/.3276;
+   const pan=R((edge+38)*ease(run)),bank=edge-pan;
+   const startX=bank-81,startY=235,landX=edge+42;
+   const hx=R(t<.66?startX-29*(1-t/.66):t<1.66?startX+123*air:landX+(R(w*.56)-landX)*run);
+   const hy=R(t<.66?271-36*t/.66:startY-410*air*(1-air)-15*air);
+   shore(c,w,bank,clock+t-3.08);
    // Continuous slice of rippling lake, with the bank exposed to the right.
    if(bank>0){
      for(let j=0;j<35;j++){
@@ -11430,20 +11465,14 @@ const Spirit=(()=>{
        r(c,i%2?'#baf5e794':'#66eada84',x,startY+2+(i*31)%32,4+i%11)
      }
    }
-   c.save();c.beginPath();c.rect(max(0,bank),0,w,270);c.clip();
-   for(let x=bank+64-480;x<w;x+=480)Forest.ground(c,x,218,480,52);
-   c.restore();
-   if(bank>0){
+   if(bank>-33){
      for(let j=0;j<7;j++){
        const u=bank-28+j*6,b=232-j+sin(j*3)*3;
        d(c,ink,u,b,10,7);d(c,'#386076',u,b-2,9,5);l(c,'#85afb1',u-5,b-5,u,b-6,2)
      }
    }
-   const q=clamp((t-1.25)/1.02,0,1),fishX=R(t<1.25?startX-93+69*t:bank-88+147*q+139*ease((t-2.27)/.81)),fishY=R(260-70*q-410*q*(1-q));
-   if(hy===218)d(c,'#09182788',hx,218,11,2);
-   if(q===1)d(c,'#0c1a21aa',fishX-51,218,43,3);
-   Runner.omul(c,fishX,fishY,(t-3.08)*13,.72*sin(PI*q));
-   Actors.hero(c,hx,hy,t>1.57&&t<1.91?-1:1,t<1.91?t:t-3.08,t<.66?'swim':t<1.66?'jump':t<1.91?'scared':'run');
+   if(t>=1.66)d(c,'#0d1d2c99',hx,220,12,2);
+   Actors.hero(c,hx,hy,1,p<.97?t:0,t<.66?'swim':air<.5?'jump':air<1?'fall':p<.97?'run':'win');
    if(bank>0){
      r(c,'#0e739282',0,startY+1,bank,34);
      c.save();c.beginPath();c.rect(0,startY-2,bank,37);c.clip();
@@ -11455,12 +11484,12 @@ const Spirit=(()=>{
        r(c,light>.64?'#caf9f9af':light>.1?'#62dcec96':'#0e587d8c',x,v,1+i%14);
        if(i%3===0)r(c,'#308b9a91',x-4,v+2,6)
      }
-     for(const [x,age] of [[startX,t-.66],[bank-51,t-1.26]]){
-       if(age<0||age>1.3)continue;
+     const age=t-.66;
+     if(age>0&&age<1.3){
        for(let j=0;j<3;j++){
          const radius=age*(53+j*15),base=startY+age*(11+j*5);
          for(let u=-radius;u<radius;u+=3)if(cos(u+3*t*j)>-.4)
-           r(c,j%2?'#7ce9da':'#c3fcfb',x+u,base-3*(u/radius)**2,4,1)
+           r(c,j%2?'#7ce9da':'#c3fcfb',startX+u,base-3*(u/radius)**2,4,1)
        }
      }
      for(let i=0;i<22;i++){
@@ -11473,18 +11502,20 @@ const Spirit=(()=>{
        r(c,j%3?'#d3fff2':'#82cfcf',j,startY+sin(t*7+j*.07)*1.5,6,2)
      }
    }
-   for(const [at,x,k] of [[.64,startX,1],[1.30,bank-51,1.3]]){
-     const u=t-at;
-     if(u<0||u>.96)continue;
+   const u=t-.64;
+   if(u>=0&&u<.96){
      for(let j=0;j<53;j++){
-       const b=startY-k*u*(95+j*157%215)+360*u*u;
+       const b=startY-u*(95+j*157%215)+360*u*u;
        if(b>startY+8)continue;
-       r(c,[snow,'#5edddf','#64b9ef'][j%3],x+k*sin(j*4.82)*(9+u*115),b,1+j%4,2+j%5)
+       r(c,[snow,'#5edddf','#64b9ef'][j%3],startX+sin(j*4.82)*(9+u*115),b,1+j%4,2+j%5)
      }
    }
-   if(t>1.58&&t<2.1){
-     const y=hy-49+R(3*sin(t*16));
-     d(c,ink,hx+3,y,9);r(c,sun,hx+2,y-6,3,7);r(c,snow,hx+2,y+3,3,3)
+   // Droplets trail the wet boots, then turn into dry dust on the path.
+   for(let j=0;j<9;j++){
+     const at=1.66+j*.135,v=(t-at)/.3;
+     if(v<0||v>=1)continue;
+     const q=(at-1.66)/1.42/.91,x=landX+(R(.56*w)-landX)*q+R((edge+38)*ease(q))-pan;
+     for(let i=0;i<4;i++)r(c,j<4?i%2?'#8ce9ff':snow:i%2?'#ffd190':'#ffeeb4',x-6-v*(i*6+5),218-v*(1-v)*(22+i*11),3-i%2,2)
    }
    if(t<.25)r(c,'rgba(9,24,49,'+(1-t*4)+')',0,0,w,270)
  }
@@ -11591,7 +11622,7 @@ const Spirit=(()=>{
      }
    }
  }
- return {crit,reward,hat,bubble,breach,panorama,air,layers,details}
+ return {crit,reward,hat,bubble,breach,shore,panorama,air,layers,details}
 })();
 
 ;
@@ -12359,12 +12390,12 @@ const ChapterArt=(()=>{
    g.save();g.beginPath();g.rect(-135,-75,270,149);g.clip();
    g.translate(-200,-133);
    Scenic.sky(g,400,11,0,moment);
-   const charge=mix((moment-.19)/1.36),lunge=mix((t-3.45)/.65);
-   olegPortrait(g,199,90+25*charge+20*lunge,charge+lunge*.37,moment+lunge);
-   Actors.hero(g,121,213,1,t<3.45?moment:t,t>3.45?'scared':'win',3);
-   nina(g,268,254-88*mix(moment/.9)+132*mix((t-3.4)/.86),moment,2,-1,true);
+   const charge=mix((moment-.19)/1.36);
+   olegPortrait(g,199,90+25*charge,charge,moment);
+   Actors.hero(g,121,213,1,moment,'win',3);
+   nina(g,268,254-88*mix(moment/.9),moment,2,-1,true);
    g.restore();
-   text(g,t>3.45?'ОЛЕГ?!':'БАЙКАЛ · НИНА И ТАЙГАРИО',0,84,ink);g.restore();
+   text(g,'БАЙКАЛ · НИНА И ТАЙГАРИО',0,84,ink);g.restore();
    if(t>1.55&&t<1.88)tint(g,w,.9*(1-(t-1.55)/.33),'#fff');
    if(t>4.1)tint(g,w,(t-4.1)*2.5)
  }
@@ -12472,16 +12503,26 @@ const ChapterArt=(()=>{
      }
      for(const b of a.birds)if(b.y-a.cam>-23&&b.y-a.cam<293)bird(g,b.x,b.y-a.cam,t,2,b.face||1);
      const lost=a.done&&!a.won,age=lost?.64-a.done:0;
-     const u=a.won?200:a.x,v=a.won?172:lost?a.fallY+age*(max(90,a.vy)+520*age):a.y-a.cam;
+     const u=a.x,v=lost?a.fallY+age*(max(90,a.vy)+520*age):a.y-a.cam;
+     const h=a.catchHat,hit=h?t-h.at-h.lift:-1;
      if(a.guard>0)for(let i=0;i<3;i++)spark(g,u+13*sin(i*2+t*7),v-37+3*cos(i*2+t*7),2,gold);
-     Actors.hero(g,u,v,a.vx>=0?1:-1,t,lost||a.vy>0?'fall':'jump',1,!a.won);
-     if(!a.done)Spirit.hat(g,a,t,u,v);
+     if(h&&hit<.1)for(let j=0;j<5;j++){
+       const k=(j*.39+(t-h.at)*4)%1;
+       r(g,'#ffecacb5',u+(j%2?1:-1)*(10+j),v+3+18*k,1,7-5*k)
+     }
+     Actors.hero(g,u,v,h?.face??(a.vx>=0?1:-1),t,a.won&&a.done?'win':lost||a.vy>0?'fall':'jump',1,!a.won);
+     if(!a.done&&!a.won)Spirit.hat(g,a,t,u,v);
+     if(a.won&&hit<.48)for(let j=0;j<10;j++){
+       const theta=j*.6283,rad=12+hit*(55+15*(j%3));
+       spark(g,h.hat+cos(theta)*rad,a.airY+sin(theta)*rad+hit*hit*66,hit<.24?2:1,j%2?'#fffbd8':gold)
+     }
      tag(g,200,9,'ШАПКУ СДУЛО!  ·  '+a.best+' / 28  ·  '+Math.ceil(max(0,48-t))+' С',gold);
      if(t<3.2)tag(g,200,28,'РУЛИ ВЛЕВО И ВПРАВО · ОБХОДИ ПТИЦ');
-     if(a.won)tag(g,200,106,'ПОЙМАЛ!  +60',gold);
+     if(hit>.37)tag(g,200,42,'ПОЙМАЛ!  +60',gold);
      if(lost)r(g,'rgba(9,24,49,'+mix((age-.19)/.45)+')',200-m,0,w,270)
    }
-   g.restore()
+   g.restore();
+   if(a.won&&a.done&&a.done<.18)tint(g,w,1-a.done/.18)
  }
  function battle(g,w,f,t){
    const b=f.chapter.nina,p=f.player,m=F(w/2);
@@ -12613,7 +12654,7 @@ const ChapterArt=(()=>{
      if(a.kind==='fruit')return FruitArt.paint(g,w,a,tag);
      if(a.kind==='chef')return cook(g,w,a);
      if(a.kind==='photo'||a.kind==='hat')return bonus(g,w,f,a);
-     if(a.kind==='selfie')return a.age<4.5?selfie(g,w,a.age):Spirit.breach(g,w,a.age-4.5)
+     if(a.kind==='selfie')return a.age<4.5?selfie(g,w,a.age):Spirit.breach(g,w,a.age-4.5,f.time)
    }
    const baseCam=clamp(f.cam,0,max(0,f.end-w));
    const cam=R(a?.kind==='dive'?baseCam+(p.x-w*.46-baseCam)*mix(a.age/.64):baseCam),u=t+(a?.age||0);
@@ -12788,7 +12829,7 @@ function music(){
   const enabled=!document.hidden&&!muted&&!musicOff&&(audioOn||mediaOnly);
   const victory=f.mode==='won'||f.mode==='walkout';
   const wanted=!enabled?null:f.mode==='title'?(party?'disco':'morning'):f.room?.hunt?null:victory?'victory':f.mode!=='playing'?null:
-    f.scene?.kind==='chef'||f.scene?.kind==='selfie'?'fanfare':
+    f.scene?.kind==='selfie'?null:f.scene?.kind==='chef'?'fanfare':
     f.trip?.kind==='owl'?'owl34':f.trip?.kind==='pan'?'pan34':
     !f.trip&&!f.room&&f.outing?.feast>0?'feast':
     f.chase?.reveal?(f.chase.reveal.fanfare?'fanfare':null):f.chase?'chase':['east','baikal','night','snow','battle','rails35','river35','fair','sand','sarma','floes','nina'][f.stage];
@@ -13581,7 +13622,8 @@ function inputStep(k){
     jumpTap=false
   }
   if(!oldChase&&f.chase){
-    f.chase.reveal={t:0,fanfare:true};
+    songTime.fanfare=0;
+    f.chase.reveal={t:0,fanfare:true,fromShore:!!f.chase.fromShore};
     release()
   }
   if(!caught&&f.chase?.hit){release();show()}
