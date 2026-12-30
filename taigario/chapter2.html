@@ -5176,7 +5176,7 @@ const Shore=(()=>{
  function climbStart(a){
    const xs=[200,263,211,138,182,249,302,229,173,109,170,237,282,205,136,82,151,221,282,325,246,170,114,189,268,220,137,202,271];
    Object.assign(a,{x:200,y:204,vx:0,vy:-271,cam:0,best:0,guard:0,hatY:204-xs.length*48,hat:270,
-    planks:xs.map((x,i)=>({x,home:x,y:204-i*48,i,wind:[5,13,22].includes(i),cracked:[1,7,10,16,19,24,27].includes(i),move:[4,9,14,18,23,26].includes(i)})),
+    planks:xs.map((x,i)=>({x,home:x,y:204-i*48,i,spring:[5,13,22].includes(i),cracked:[1,7,10,16,19,24,27].includes(i),move:[4,9,14,18,23,26].includes(i)})),
     birds:[6,11,17,21,26].map((i,j)=>({x:0,y:204-i*48-20,i,j}))})
  }
  function climb(g,a,k,dt,sound){
@@ -5187,7 +5187,8 @@ const Shore=(()=>{
    for(const b of a.planks){
      if(b.move)b.x=b.home+sin(t*2.7+b.i)*21;
      if(b.gone||a.vy<0||b.y<prev||b.y>a.y||abs(a.x-b.x)>(b.cracked?32:38))continue;
-     a.y=b.y;a.vy=b.wind?-314:-271;b.gone=b.cracked;a.best=max(b.i,a.best);
+     a.y=b.y;a.vy=b.spring?-314:-271;b.gone=b.cracked;a.best=max(b.i,a.best);
+     if(b.spring)b.start=t;
      sound(b.gone?'ice':'jump');break
    }
    a.cam=min(a.cam,a.y-131);
@@ -11645,7 +11646,7 @@ const Backroads=(()=>{
        const bank=road.findLast(o=>o.x<=cx);
        const a={i:bank.i,trail:true,path,step,upper:true,type,base:y,y,w,root:cx-w/2,x:cx-w/2,phase:cx*.013};
        // The fruit travels with its support, including at a change of direction.
-       a.treat={item:foodByStage[g.stage]};
+       a.treat={item:foodByStage[g.stage],attached:type!=='ledge'};
        move(a,0);upper.push(a);
        c.pieces.splice(c.pieces.length-1,0,a)
      }
@@ -11654,7 +11655,7 @@ const Backroads=(()=>{
      const left=road[gap.i-1],right=road[gap.i],length=g.stage===7&&gap.i===1?98:113;
      const w=g.easy?95:78,base=Math.min(left.y,right.y)+12,root=(gap.left+gap.right-w)/2;
      const a={i:left.i,trail:true,upper:true,type:'swing',length,w,base,root,
-       phase:gap.i*1.27,omega:g.easy?1.38:1.65,treat:{item:foodByStage[g.stage]}};
+       phase:gap.i*1.27,omega:g.easy?1.38:1.65,treat:{item:foodByStage[g.stage],attached:true}};
      gap.seat=a;move(a,0);upper.push(a);
      c.pieces.splice(c.pieces.length-1,0,a);
    }
@@ -11686,7 +11687,8 @@ const Backroads=(()=>{
    for(let i=4;i<v-y;i+=8)r(g,'#fff0af',x+(u-x)*i/(v-y)-1,y+i,2,2)
  }
  function crossing(g,s,a,x,y,t){
-   const w=a.w,m=x+R(w/2),pivot=R(m+a.root-a.x);
+   // The top hinge stays fixed in world space even for an odd-width seat.
+   const w=a.w,m=x+R(w/2),pivot=x-R(a.x)+R(a.root+w/2);
    const swing=a.type==='swing',ride=a.type==='slide',chill=s===10;
    if(chill){
      // Shallow cornices are safe. Big ice slabs below can fracture.
@@ -12207,7 +12209,12 @@ const ChapterArt=(()=>{
    for(const a of c.pieces){
      const x=R(a.x)-cam,y=R(a.y),m=x+R(a.w/2),u=a.w;
      if(x>w+62||x+u<-62||y>301)continue;
-     if(a.trail){Backroads.crossing(g,s,a,x,y,t);continue}
+     if(a.trail){
+       Backroads.crossing(g,s,a,x,y,t);
+       // Move the pickup and seat as one sprite, sharing the same rounded centre.
+       if(a.treat.attached&&!a.treat.taken)food(g,m,R(a.treat.y),s-7);
+       continue
+     }
      if(a.type==='stallTop')stall(g,x,y,u,t,a.start?t-a.start:1);
      else if(a.type==='stone'){
        Coast.cliff(g,x,y,u)
@@ -12409,6 +12416,35 @@ const ChapterArt=(()=>{
    }
  }
 
+ function hatSpring(g,x,y,age){
+   // A compact version of the gorge springs fits between two rungs (48 px).
+   // The top of the resting pad is the actual landing line.
+   const press=age<.42?R(8*sin(age*34)*Math.exp(-age*7)):0;
+   const top=y+press,base=y+23;
+   r(g,ink,x-27,base-2,54,7);r(g,'#813a2a',x-26,base-1,52,4);
+   r(g,'#ec9046',x-25,base-1,50,2);r(g,'#ffde87',x-9,base-1,18);
+   for(const side of [-1,1]){
+     const u=x+side*16;
+     // Recessed rear turns first, then the gold front of each coil.
+     for(const front of [false,true])for(let i=0;i<3;i++){
+       const h=(base-top-5)/3,v=top+5+h*i;
+       const left=R(v+(front?h:0)),right=R(v+h*.5);
+       l(g,ink,u-8,left-2,u+4,right-2,5);
+       l(g,front?'#ffae22':'#a54b30',u-7,left-1,u+5,right-1,3);
+       if(front)l(g,'#fff6b8',u-5,left-1,u+1,right)
+     }
+     r(g,ink,u-9,base,18,4);r(g,'#dd8138',u-8,base+1,16,2);
+     r(g,'#ffdf84',u-7,base+1,9)
+   }
+   r(g,ink,x-32,top,64,7);r(g,ink,x-30,top-1,60,9);
+   r(g,'#ab2924',x-31,top+1,62,5);r(g,'#f34d2c',x-30,top,60,4);
+   r(g,'#ffcf55',x-29,top,58,1);
+   for(let j=-2;j<=2;j++)for(let v=0;v<4;v++)r(g,white,x+10*j-v,top+v,5,1);
+   for(const k of [-28,28]){
+     r(g,'#58212a',x+k-2,top+1,5,5);r(g,gold,x+k-1,top+1,3,4);
+     r(g,white,x+k-1,top+1,2,2)
+   }
+ }
  function bonus(g,w,f,a){
    const m=F(w/2),t=a.age,photo=a.kind==='photo';
    if(photo)Scenic.sky(g,w,8,0,t);
@@ -12427,12 +12463,12 @@ const ChapterArt=(()=>{
      photoRun(g,a,t)
    }else{
      for(const b of a.planks){
-       const y=R(b.y-a.cam);if(b.gone||y<-16||y>270)continue;
+       const y=R(b.y-a.cam);if(b.gone||y<-28||y>270)continue;
+       if(b.spring){hatSpring(g,R(b.x),y,t-(b.start??-1));continue}
        const half=b.cracked?26:32;
        Forest.log(g,R(b.x)-half,y,half*2);
        if(b.cracked){l(g,ink,b.x-6,y,b.x+2,y+9,2);l(g,ink,b.x+1,y+4,b.x+8,y,2)}
-       if(b.move)for(const side of [-1,1])r(g,'#ffe690',b.x+side*25,y+1,3,7);
-       if(b.wind)for(let i=0;i<11;i++)r(g,'#fff0bc',b.x-30+i*5,y-(t*88+i*13)%70,2,5)
+       if(b.move)for(const side of [-1,1])r(g,'#ffe690',b.x+side*25,y+1,3,7)
      }
      for(const b of a.birds)if(b.y-a.cam>-23&&b.y-a.cam<293)bird(g,b.x,b.y-a.cam,t,2,b.face||1);
      const lost=a.done&&!a.won,age=lost?.64-a.done:0;
@@ -12596,7 +12632,7 @@ const ChapterArt=(()=>{
        if(to-cam>-32&&to-cam<w)raceFlag(g,to-cam,c.pieces.at(-1).y,u)
      }
      for(const o of f.loot){
-       if(o.taken||o.x-cam<-12||o.x-cam>w+12)continue;
+       if(o.attached||o.taken||o.x-cam<-12||o.x-cam>w+12)continue;
        const x=o.x-cam,y=o.y+R(sin(4*u+o.x)*2);
        if(o.item==='life')Draw.item(g,x,y,'life',u);else food(g,x,y,s-7)
      }
