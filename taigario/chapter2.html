@@ -476,14 +476,15 @@ const Actors = (() => {
   }
   function hero(c,x,y,face,t,state='idle',s=1,bare=false){
     const dance=state==='dance',pose=dance?Math.floor(t*8)%32:0,q=pose%8;
-    const run=state==='run', slide=state==='slide', swim=state==='swim', win=state==='win',
+    const portrait=state==='selfie';
+    const run=state==='run', slide=state==='slide', swim=state==='swim', win=state==='win'||portrait,
       up=state==='jump', down=state==='fall', scared=state==='scared', air=up||down||scared;
     const step=Math.floor(t*(swim?10:14))%8, wind=wave(t,3), closed=blink(t);
     const bob=dance?[2,1,0,-1,-1,-1,0,1][q]:run?-(step%4===0?1:0):air?0:win?Math.min(0,wave(t,2)):Math.min(0,wave(t,.64));
     const stride=run||swim?[4,3,0,-3,-4,-3,0,3][step]:0;
     const raise=run?[0,0,0,0,0,-2,-3,-2][step]:0;
     const other=run?[0,-2,-3,-2,0,0,0,0][step]:0;
-    draw(c,x,y,face,s,['hero',state,+bare,dance?pose:run||swim?step:0,bob,air||run||swim?wind:0,+closed].join('/'),()=>{
+    draw(c,x,y,face,s,['hero',state,+bare,dance?pose:run||swim||portrait?step:0,bob,air||run||swim?wind:0,+closed].join('/'),()=>{
       if(swim){
         const kick=Math.round(stride*.65);
         for(const v of [1,-1]){
@@ -502,7 +503,12 @@ const Actors = (() => {
       }
       const kick=[0,1,2,4,4,3,2,1][q],left=pose%16<8;
       const lean=dance?(left?-1:1)*Math.round(kick*.45):run?2:slide||scared?-2:up?1:0;
-      if(slide){
+      if(portrait){
+        // The camera arm is animated separately as it extends towards the lens.
+        hikerLeg(1,-10+bob,2,other-1,false);
+        hikerLeg(-4,-10+bob,-4,raise-1,true);
+        arm(-5,-13+bob,-7,-4+wind,true)
+      }else if(slide){
         hikerLeg(1,-10+bob,5,0,false);
         hikerLeg(-4,-10+bob,-1,0,true);
         arm(4,-13+bob,6,-3,false)
@@ -549,6 +555,7 @@ const Actors = (() => {
         arm(-6,-13+bob,-5,-6,true);
         return
       }
+      if(portrait)return;
       if(win)box(2+lean,-14+bob,3,1,'h');
       if(slide)arm(-6,-13+bob,-7,-2+bob,true);
       else arm(-6,-13+bob,win?-4:air?-3:-stride,win?-5+bob:down?-2:run||air?2:3,true);
@@ -1398,14 +1405,15 @@ const Actors = (() => {
   }
   function hero(c,x,y,face,t,state='idle',s=1,bare=false){
     const dance=state==='dance',pose=dance?Math.floor(t*8)%32:0,q=pose%8;
-    const run=state==='run', slide=state==='slide', swim=state==='swim', win=state==='win',
+    const portrait=state==='selfie';
+    const run=state==='run', slide=state==='slide', swim=state==='swim', win=state==='win'||portrait,
       up=state==='jump', down=state==='fall', scared=state==='scared', air=up||down||scared;
     const step=Math.floor(t*(swim?10:14))%8, wind=wave(t,3), closed=blink(t);
     const bob=dance?[2,1,0,-1,-1,-1,0,1][q]:run?-(step%4===0?1:0):air?0:win?Math.min(0,wave(t,2)):Math.min(0,wave(t,.64));
     const stride=run||swim?[4,3,0,-3,-4,-3,0,3][step]:0;
     const raise=run?[0,0,0,0,0,-2,-3,-2][step]:0;
     const other=run?[0,-2,-3,-2,0,0,0,0][step]:0;
-    draw(c,x,y,face,s,['hero',state,+bare,dance?pose:run||swim?step:0,bob,air||run||swim?wind:0,+closed].join('/'),()=>{
+    draw(c,x,y,face,s,['hero',state,+bare,dance?pose:run||swim||portrait?step:0,bob,air||run||swim?wind:0,+closed].join('/'),()=>{
       if(swim){
         const kick=Math.round(stride*.65);
         for(const v of [1,-1]){
@@ -1424,7 +1432,12 @@ const Actors = (() => {
       }
       const kick=[0,1,2,4,4,3,2,1][q],left=pose%16<8;
       const lean=dance?(left?-1:1)*Math.round(kick*.45):run?2:slide||scared?-2:up?1:0;
-      if(slide){
+      if(portrait){
+        // The camera arm is animated separately as it extends towards the lens.
+        hikerLeg(1,-10+bob,2,other-1,false);
+        hikerLeg(-4,-10+bob,-4,raise-1,true);
+        arm(-5,-13+bob,-7,-4+wind,true)
+      }else if(slide){
         hikerLeg(1,-10+bob,5,0,false);
         hikerLeg(-4,-10+bob,-1,0,true);
         arm(4,-13+bob,6,-3,false)
@@ -1471,6 +1484,7 @@ const Actors = (() => {
         arm(-6,-13+bob,-5,-6,true);
         return
       }
+      if(portrait)return;
       if(win)box(2+lean,-14+bob,3,1,'h');
       if(slide)arm(-6,-13+bob,-7,-2+bob,true);
       else arm(-6,-13+bob,win?-4:air?-3:-stride,win?-5+bob:down?-2:run||air?2:3,true);
@@ -5074,6 +5088,28 @@ const Shore=(()=>{
    }
    c.pebbles=c.pebbles.filter(b=>!b.spent&&b.y<280&&b.y<b.a.y+54)
  }
+ // Nina's visible silhouette is the landing surface, including the little
+ // dip as she pushes the player back up. Both the renderer and physics use it.
+ function bob(h,t){
+   const q=clamp((t-(h.liftAt??-1))/.33,0,1);
+   return Math.round(6*sin(q*Math.PI)*(1-q))
+ }
+ function peekHead(h,t){
+   const rise=clamp((h.age-.28)/.68,0,1),sink=clamp((h.age-1.6)/.81,0,1);
+   const show=rise*rise*(3-2*rise)*(1-sink*sink*(3-2*sink));
+   return Math.round(18-31.5*show)+Math.round(1.6*sin(t*5))+bob(h,t)
+ }
+ function swimY(a,t){
+   return Math.round(247+4*sin(t*(a.started&&a.x<a.to?4:2.1)))+bob(a,t)
+ }
+ function lift(g,h,prev,top,dx,reach,sound,burst){
+   const p=g.player;
+   if(p.floor||p.vy<=0||abs(dx)>reach||prev>top+3||p.y<top||g.age-(h.liftAt??-1)<.34)return;
+   h.liftAt=g.age;
+   // Keep horizontal steering. This is a spring, never a stomp or a hit.
+   p.y=top;p.vy=-259;p.cut=null;p.coyote=0;p.buffer=0;p.ride=null;
+   burst(p.x,top+3,'bubble',7);sound('jump');sound('bubbles')
+ }
  function roam(g,dt,prev,sound,hurt,burst,addCombo){
    const c=g.chapter,p=g.player,d=dt*g.rate;
    if(c.pebbles?.length){toss(g,d,hurt,sound);if(g.mode!=='playing')return}
@@ -5132,7 +5168,18 @@ const Shore=(()=>{
          h.y+=dip*(ground-(a.type==='lift'||a.type==='stall'?64:32)-h.y)
        }
      }
-     if(k==='peek'){if(p.x<m-206)h.age=0;h.x=a.x-34;h.y=a.y+18;continue}
+     if(k==='peek'){
+       h.x=a.x-34;h.y=a.y+18;
+       const dx=p.x-h.x;
+       if(dx< -177){h.age=0;continue}
+       if(dx<48)h.age=min(h.age,1.52);
+       const head=peekHead(h,g.age);
+       if(head<10){
+         const crown=h.y+head-16+Math.round(8*(dx/26)**2);
+         lift(g,h,prev,crown,dx,26,sound,burst)
+       }
+       continue
+     }
      if(k==='wave'||k==='jet'||k==='stonefall'){
        if(p.x<m-206){h.active=h.warn=false;h.cycle=null;h.timer=h.impact=0;continue}
        h.timer=(h.timer||0)+d;
@@ -5243,7 +5290,7 @@ const Shore=(()=>{
      a.fallY=a.y-a.cam;a.done=.64;sound('swish')
    }
  }
- return {populate,roam,climbStart,climb,jumpBack}
+ return {populate,roam,climbStart,climb,jumpBack,peekHead,swimY,lift}
 })();
 
 ;
@@ -5326,8 +5373,8 @@ const DeepWater=(()=>{
        b.phase='rest';b.t=fast?1.01:1.25;aim(b,g.easy);
        if(b.ice<=6&&(hard||b.round%2===1)&&b.round%3!==2){
          const x=clamp(p.x+clamp(p.vx*.41,-45,45),51,349);
-         b.shards.push({x,y:31,wait:.72,speed:hard?202:157});
-         if(fast&&hard)b.shards.push({x:x+(x<200?79:-79),y:29,wait:1.0,speed:218})
+         b.shards.push({x,y:31,wait:.72,speed:hard?202:157,shape:b.round%3});
+         if(fast&&hard)b.shards.push({x:x+(x<200?79:-79),y:29,wait:1.0,speed:218,shape:(b.round+1)%3})
        }
      }
    }
@@ -5415,6 +5462,21 @@ function previewSpawn(g,zone,sound){
     g.check=g.stops.length-1;
     Object.assign(g.player,{x,y:cp.y,ride:g.chapter.pieces.find(o=>o.x+52===x)});
     g.cam=x-g.width*.44;
+  }else if(id==='assist'){
+    const h=g.chapter.danger.find(o=>o.type==='peek'),x=h.a.x-34;
+    Object.assign(h,{x,y:h.a.y+18,age:1.04});
+    Object.assign(g.player,{x:x-10,y:h.a.y-25,vy:-222,vx:61,floor:false,ride:null,cut:null});
+    g.age=g.time=6;g.cam=x-g.width*.34
+  }else if(id==='impact'||id==='shards'){
+    const b=g.chapter.nina;
+    Object.assign(g.player,{x:176,y:200,water:true,floor:false,ride:null});
+    Object.assign(b,{y:119,mark:2,aligned:true,phase:'lock',round:7,t:.46});
+    if(id==='impact')Object.assign(b,{ice:1,blocks:[2]});
+    else{
+      Object.assign(b,{ice:3,blocks:[2,4,5],round:8,t:.66});
+      b.shards.push({x:117,y:31,wait:.72,speed:202,shape:2},{x:258,y:29,wait:1,speed:218,shape:1})
+    }
+    g.age=g.time=12
   }else if(id==='swing'){
     const bank=g.chapter.pieces[0],x=bank.x+bank.w-13;
     Object.assign(g.player,{x,y:bank.y,ride:bank});
@@ -5450,6 +5512,7 @@ function previewSpawn(g,zone,sound){
 }
 function previewStart(id){
   const spot={catch:['catch','Прыжок за шапкой',9],otter:['otter','Выдра',8],fox:['fox','Лиса',10],swing:['swing','Качели',7],race:['race','Гонка с Ниной',10]};
+  Object.assign(spot,{assist:['assist','Помощь Нины',10],impact:['impact','Последняя льдина',11],shards:['shards','Осколки',11]});
   previewStop=(Object.hasOwn(spot,id)?spot[id]:null)||previewStops.find(([key])=>key===id)||['chef','Начало',BOSS];
   release();previous=acc=0;
   start(false);
@@ -5478,6 +5541,7 @@ function previewGrid(){
 
 const Chapter=(()=>{
  const {sin,cos,abs,min,max,sign,hypot,floor}=Math;
+ const shutterTime=2.45;
  // Each row describes the bank width, top, gap before it, and its encounter.
  const roads=[
  [[310,217,0],[210,202,48,'stall'],[174,187,59,'bee'],[281,219,70,'vole'],[159,182,52,'stall'],[175,212,82],[270,222,72,'camp'],[240,204,49,'vole'],[171,173,63,'stall'],[173,209,94,'bee'],[295,220,63,'vole'],[176,184,68,'stall'],[242,202,85,'camp'],[189,180,69,'bee'],[268,219,80,'vole'],[145,198,70,'stall'],[150,177,70],[313,214,85,'bakery']],
@@ -5540,7 +5604,7 @@ const Chapter=(()=>{
  }
  // Nina swims the same course on every attempt. Her two bursts of speed
  // follow simulation time, independent of the player's movements or display.
- function raceStep(g,dt,sound){
+ function raceStep(g,dt,sound,prev,burst){
    const c=g.chapter,p=g.player,a=c.race;
    if(!a.started){
      if(p.x<a.from)return;
@@ -5549,6 +5613,8 @@ const Chapter=(()=>{
    a.elapsed+=dt;
    const q=min(1,a.elapsed/a.limit);
    a.x=a.from+(a.to-a.from)*(q+.012*sin(q*4*Math.PI)+(.052+.065*q)*sin(q*Math.PI));
+   const dx=p.x-a.x;
+   Shore.lift(g,a,prev,Shore.swimY(a,g.age)-11+(dx< -17?4:0),dx,32,sound,burst);
    if(p.x>=a.to&&p.floor){
      a.won=a.elapsed<a.limit;
      if(a.won)g.extras+=a.bonus;
@@ -5605,7 +5671,7 @@ const Chapter=(()=>{
      if(!a.wet&&a.age>.8){a.wet=true;sound('splash')}
      if(a.age>=1.85)zone(11)
    }else if(a.kind==='selfie'){
-     if(a.age>1.55&&!a.snap){a.snap=true;sound('shutter');g.ninaShot=true}
+     if(a.age>=shutterTime&&!a.snap){a.snap=true;sound('shutter');g.ninaShot=true}
      if(!a.rise&&a.age>=4.5){a.rise=true;sound('bubbles')}
      if(!a.breakout&&a.age>=5.16){a.breakout=true;sound('splash')}
      if(!a.landed&&a.age>=6.16){a.landed=true;sound('land')}
@@ -5735,7 +5801,7 @@ const Chapter=(()=>{
      if(c.waiting>.56){c.used=true;begin(g,e.type==='hat'?'hat':'photo',sound);return}
    }
    if(c.race){
-     raceStep(g,dt,sound);
+     raceStep(g,dt,sound,prev,burst);
      if(g.scene){if(!g.unclean)g.clean++;return}
    }else if(p.x>=g.end-36&&p.floor){
      if(!g.unclean)g.clean++;
@@ -5745,7 +5811,7 @@ const Chapter=(()=>{
    const focus=c.race?.from?clamp(1+(p.x-c.race.from)/445,0,1):0;
    g.cam+=(clamp(p.x-g.width*(.31+.15*focus),0,g.end-g.width)-g.cam)*(1-Math.exp(-dt*12))
  }
- return {init,step,scene,begin}
+ return {init,step,scene,begin,shutterTime}
 })();
 
 
@@ -5803,6 +5869,8 @@ function adventure(sound=()=>{},customOrder=null){
       if(g.chapter.race){
         const race=g.chapter.race;
         race.x=race.from;race.started=false;race.elapsed=0;delete race.won;
+          delete race.liftAt;
+          for(const h of g.chapter.danger)if(h.type==='peek'){h.age=0;delete h.liftAt}
         for(const a of g.chapter.pieces)if(a.type==='crack'){
           a.y=a.base;a.start=0;a.broken=false
         }
@@ -11973,6 +12041,91 @@ const Glass=(()=>{
    }else if(sin(t*3+j*13)>.9)Draw.spark(g,4+b,-20,2,'#d7ffff');
    g.restore()
  }
+ // A pressure wave travels from the nose towards the selected side. Its
+ // colour locks at the same moment as the direction in DeepWater.step.
+ function current(g,b,t){
+   const locked=b.phase==='lock',nose=b.x+b.face*48;
+   const len=R((200+b.face*170-nose)*b.face);
+   const [water,light]=locked?(b.fake?['#da78ff','#fce2ff']:['#ff503d','#ffdb95']):
+     b.aligned?['#42f2c3','#ddffda']:['#ffc451','#fff7cc'];
+   const speed=locked?1.86:1.04,pulse=(t*speed)%1;
+   g.save();g.translate(R(nose),R(b.y));g.scale(b.face,1);
+   for(let x=0;x<len;x+=3){
+     const q=x/len,wave=sin(3.14*q);
+     const y=R(wave*(locked?1.1:2.6)*sin(q*14-t*7));
+     const crest=max(0,1-abs(q-pulse)*4.4);
+     const radius=R(10+5*wave+crest*3+2*sin(19*q-8*t));
+     r(g,water+(locked?'1f':'10'),x,y-radius-4,3,radius*2+8);
+     r(g,water+(locked?'38':'22'),x,y-radius,3,radius*2);
+     r(g,water+(locked?'46':'25'),x,y-R(radius*.58),3,R(radius*.58)*2)
+   }
+   for(let side of [-1,1]){
+     let prev=side*9;
+     for(let x=0;x<len;x+=3){
+       const q=x/len,wave=sin(3.14*q),a=q*16-t*7;
+       const crest=max(0,1-abs(q-pulse)*5);
+       const y=R(side*(9+wave*((locked?0:3)+sin(a)*3)+crest*2)+wave*sin(a*.74)*3);
+       l(g,water+(locked?'68':'38'),x,prev+side,x+3,y+side,2);
+       l(g,water+(locked?'ee':'b2'),x,prev,x+3,y);
+       if(crest>.42)l(g,light,x,prev,x+3,y);
+       prev=y
+     }
+   }
+   // Isolated highlights and buoyant bubbles, leaving the swimmer readable.
+   for(let j=0;j<20;j++){
+     const q=(j*.618+t*speed*(.58+.03*(j%7)))%1;
+     const x=R(len*q),y=R((j%2?1:-1)*(2+(j%4)*2+3*sin(j*13+q*7)));
+     if(j%4===0){
+       d(g,light+'bb',x,y,2);d(g,'#0e5771',x,y,1);r(g,'#f3ffff',x-1,y-1)
+     }else r(g,light+'cd',x,y,1+j%5)
+   }
+   if(locked)for(let i=0;i<2;i++){
+     const q=(pulse+i*.5)%1,x=R(len*q);
+     // Bent glints roll along the two sides in the direction of the dash.
+     for(const side of [-1,1]){
+       const y=side*R(10+3*sin(t*9+q*18));
+       l(g,light,x-8,y+side*2,x,y);
+       l(g,light,x,y,x+3,y-3*side)
+     }
+   }
+   g.restore()
+ }
+ function shard(g,h,t){
+   const kind=h.shape??0,tip=[-3,4,0][kind],peak=[3,-4,-1][kind];
+   const lean=sin(5*t+kind*1.7)*.14;
+   // Shear the vertices, keeping pixel edges crisp and the centre on the
+   // warned column. The warning and physical collision size don't change.
+   const point=(x,y)=>[x+R(lean*y),y];
+   const face=(col,...pts)=>poly(g,col,pts);
+   g.save();g.translate(R(h.x),R(h.y));
+   const a=point(peak,-16),b=point(9,-6),c=point(7,3),e=point(tip,16),
+     f=point(-7,6),k=point(-9,-5),m=point(0,-2),n=point(-2,5),
+     cut=point(kind===1?4:-5,kind===1?-6:-10);
+   const shell=kind===1?[a,point(1,-10),point(5,-12),b,c,e,f,k]:
+     [a,b,c,e,f,k,point(-6,-12),point(-3,-9)];
+   for(let j=0;j<shell.length;j++)l(g,'#09284d',...shell[j],...shell[(j+1)%shell.length],2);
+   face('#1262a3',...shell);
+   face('#218fc6',k,m,n,f);face('#60d4ed',k,m,cut);face('#15719f',m,b,c,n);
+   face('#279cd1',c,n,e);face('#9eeffc',f,n,e);face('#d8ffff',f,k,n);
+   if(kind===1){
+     face('#c1faff',a,k,m,point(1,-10));face('#50cdf4',point(1,-10),m,b,point(5,-12));
+     face('#edffff',a,point(1,-10),k);face('#c4ffff',point(5,-12),cut,b)
+   }else{
+     face('#78dafa',a,m,point(-3,-9));face('#4ab1e0',m,a,b);
+     face('#c6ffff',k,point(-6,-12),point(-3,-9),m);
+     face('#e6ffff',a,point(-3,-9),point(2,-7))
+   }
+   face('#88f1ff',m,n,point(6,0));face('#2785c0',n,point(6,0),e);
+   l(g,'#e6ffff',...a,...k);l(g,'#b3ffff',...k,...m);l(g,'#52d7f0',...c,...e);
+   l(g,'#f3ffff',...n,...e);l(g,'#c7ffff',...m,...b);
+   if(sin(t*8+kind)>.45)Draw.spark(g,k[0]+3,-5,2,'#ffffff');
+   for(let j=0;j<6;j++){
+     const q=(t*2+j*.316)%1,u=R((j%2?1:-1)*(5+q*7)),v=R(-8-q*19);
+     if(j%3===0)face('#99f1ff',[u-2,v],[u,v-4],[u+1,v+2]);
+     else r(g,'#b3efff99',u,v,1,1+j%3)
+   }
+   g.restore()
+ }
  function dive(g,w,p,x,t){
    const y=p.y,q=clamp(t/.79,0,1);
    d(g,'#052345',x-11,y+10,1+R(42*q),1+R(10*q));
@@ -11990,7 +12143,7 @@ const Glass=(()=>{
      }
    }
  }
- return {under,pane,spire,crack,dive}
+ return {under,pane,spire,crack,dive,current,shard}
 })();
 
 ;
@@ -12020,7 +12173,48 @@ const ShoreArt=(()=>{
    }
    g.restore()
  }
- function peek(g,x,y,time,t,big=false){
+ // The usual portrait comes up through a hole. Underwater we can also see
+ // the chin, mottled chest and the two paddling flippers below the whiskers.
+ function frontSwim(g,x,y,t,z){
+   local(g,x,y,z);g.imageSmoothingEnabled=false;
+   for(const side of [-1,1]){
+     local(g,0,0,1,side);
+     const v=R(5*sin(t*4+side*.4));
+     poly(g,ink,[[16,17],[28,18],[36,25+v],[43,35+v],[42,37+v],[34,36+v],[21,29]]);
+     poly(g,'#57546f',[[19,19],[27,19],[35,25+v],[41,35+v],[34,34+v],[21,28]]);
+     l(g,'#83adc7',28,20,36,27+v);
+     l(g,'#322e4f',32,29+v,40,35+v);l(g,'#b1daeb',38,30+v,41,34+v);
+     g.restore()
+   }
+   Coast.sprite(g,'ninaChest',0,24,80,54,c=>{
+     d(c,ink,1,-1,28,21);d(c,'#373854',1,-1,26,20);
+     d(c,'#777088',0,-2,25,18);d(c,'#b2a1ac',-2,-3,21,17);
+     d(c,'#d4c3bb',-4,-3,17,14);
+     const rnd=seed(417);
+     for(let j=0;j<68;j++){
+       const u=R(rnd(48))-23,v=R(rnd(10))+4;
+       if((u-1)**2/650+v*v/266<1)r(c,j%4?'#5e52676e':'#f9dfd392',u,v,1+j%2,1)
+     }
+   });
+   nina(g,0,0,t,1,1,true);
+   Coast.sprite(g,'ninaChin',0,21,76,22,c=>{
+     const rnd=seed(605);
+     for(let j=-4;j<=8;j++){
+       const width=[33,34,34,34,33,32,31,29,26,23,19,14,9][j+4];
+       for(let u=-width;u<=width;u++){
+         if(j<0&&abs(u)<width-2&&rnd(5)<-j)continue;
+         const edge=width-abs(u),grain=rnd(1);
+         const palette=abs(u)<14-j*.87?['#8f8190','#b9a2a3','#968291','#cab6b2']:
+           abs(u)<24?['#645c72','#75687a','#847989','#938698']:['#57556c','#615c78','#504e68','#78778a'];
+         const col=j===8||edge===0?'#222242':edge<2||j>=6?'#403b59':palette[F(grain*4)];
+         r(c,col,u,j)
+       }
+     }
+     for(const side of [-1,1])l(c,'#87a8c9',side*34,-4,side*33,0)
+   });
+   g.restore()
+ }
+ function peek(g,x,y,time,t,big=false,seal){
    const q=Coast.smooth((time-.28)/.68)*(1-Coast.smooth((time-1.6)/.81));
    const width=big?45:30,z=big?1:.75;
    x=R(x);y=R(y);g.save();g.translate(x,y);
@@ -12035,7 +12229,7 @@ const ShoreArt=(()=>{
    if(time<.61||time>1.82){
      g.save();g.globalAlpha=.5;d(g,'#4e91a4',R(time*19)-19,-1,14,4);g.restore()
    }
-   if(q>0)nina(g,0,24*z-q*42*z+R(1.6*sin(t*5)),t,z,-1,true);
+   if(q>0)nina(g,0,seal?Shore.peekHead(seal,t):24*z-q*42*z+R(1.6*sin(t*5)),t,z,-1,true);
    g.restore();
    for(let j=0;j<34;j++){
      const a=j*.526,b=sin(a)*4+3;
@@ -12043,7 +12237,7 @@ const ShoreArt=(()=>{
      r(g,j%3===0?white:'#51dedc',cos(a)*(width-3+2*sin(t*6+j))-2,b+sin(j*4+t*6),3+j%3,1+j%2)
    }
    for(let j=0;j<12;j++){
-     const a=time-.47-j%4*.042;
+     const a=(seal?.liftAt!=null&&t-seal.liftAt<.64?t-seal.liftAt:time-.47)-j%4*.042;
      if(a>0&&a<.62){
        const u=(j%2?-1:1)*(width*.42+a*(j%3*13+33)),v=a*(-85-j%4*13)+a*a*216;
        if(v<5)r(g,j%3?white:'#7ae4ff',u,v,1+j%2,3)
@@ -12077,7 +12271,7 @@ const ShoreArt=(()=>{
    l(g,w,-2,-1,-10,wing-7,2);r(g,white,-11,wing-8,3);
    g.restore()
  }
- return {nina,nut,flier,peek}
+ return {nina,nut,flier,peek,frontSwim}
 })();
 
 ;
@@ -12340,7 +12534,7 @@ const ChapterArt=(()=>{
          }
        }
      }else if(h.type==='peek'){
-       if(h.age>0&&h.age<3.3)ShoreArt.peek(g,x,y,h.age,t)
+       if(h.age>0&&h.age<3.3)ShoreArt.peek(g,x,y,h.age,t,false,h)
      }
    }
  }
@@ -12400,21 +12594,83 @@ const ChapterArt=(()=>{
    }
    if(t>4.6){tint(g,w,mix((t-4.6)*2)*.73);atlas(g,m,t-4.6);tint(g,w,mix((t-8.45)*2.5))}
  }
- function selfie(g,w,t){
-   const m=R(w/2),moment=clamp(t,0,1.55);
+ function camera(g,x,y,t){
+   // Lift the camera out of the pack and swing the wrist strap behind it.
+   const lift=mix((t-1.11)/.66),open=mix((t-1.08)/.25);
+   if(!open)return;
+   const u=R(x+24+42*lift),v=R(y-13-37*lift-10*sin(3.14*lift));
+   const a=x+14,b=y-36,hand=u-21;
+   for(const [col,thick] of [[ink,12],['#bc471f',9],['#ff9b23',6],['#ffdc51',3]]){
+     l(g,col,a-5,b-5,a-1+R(8*lift),b+4,thick);
+     l(g,col,a-1+R(8*lift),b+4,hand-4,v-3,thick)
+   }
+   local(g,u,v);
+   for(let j=0;j<20;j++){
+     const q=j/19;
+     const sx=21+R(6*sin(3.14*q)+q*(6*sin(t*7)-11)),sy=R(q*26-5);
+     r(g,ink,sx-1,sy,5,3);r(g,'#ff6940',sx,sy,3,2)
+   }
+   const half=R(25*open),h=R(15*open);
+   g.save();g.beginPath();g.rect(-half,-h-6,half*2+1,h*2+8);g.clip();
+   Coast.sprite(g,'ninaSelfie',0,0,54,46,c=>{
+     plate(c,-24,-13,49,29,ink,3);r(c,ink,-9,-18,20,7);r(c,'#90adbe',-7,-16,16,5);
+     r(c,white,-5,-15,12,3);r(c,ink,-20,-16,10,5);r(c,'#f85731',-18,-15,6,3);
+     plate(c,-22,-11,45,24,'#c4deee',2);r(c,'#fff7d9',-20,-11,40,2);
+     r(c,'#344358',-22,-5,45,15);r(c,'#1c2a43',-21,-4,8,13);
+     r(c,'#7392a1',-20,-4,2,12);r(c,'#ffbe51',-20,-8,7,3);
+     r(c,'#9b410d',15,-3,6,5);r(c,'#ed5f27',15,-3,5,4);
+     for(const [rad,color] of [[13,ink],[11,'#638095'],[10,white],[9,ink],[7,'#336687'],[6,'#098faa'],[5,'#153156'],[4,'#0c182d']])d(c,color,1,1,rad);
+     d(c,'#9affff',-2,-2,2);r(c,'#ffffff',-3,-3,2,2);r(c,'#71ffe9',3,5,3);r(c,white,5,3)
+   });
+   g.restore();
+   if(t>1.8){
+     if(F(t*9)%2)r(g,'#fff5b4',15,-3,4,3);
+     if(t>2.27)spark(g,0,-15,2+R(8*mix((t-2.27)/.18)),'#fffef1')
+   }
+   d(g,ink,-21,3,6);d(g,'#14737d',-21,3,4);r(g,'#5bffda',-24,0,6,3);g.restore()
+ }
+ function poseForSelfie(g,w,t,f){
+   const b=f.chapter.nina,p=f.player,m=F(w/2);
+   const clock=f.time+t,join=mix((t-.18)/.98),zoom=mix((t-.54)/.67);
+   Scenic.sky(g,w,11,0,clock);
+   local(g,m-200,0);
+   if(t<.77&&b.last!=null)iceBurst(g,b.last,t);
+   const side=b.x<200?-1:1,turn=mix((t-.61)/.36);
+   const nx=R(b.x+(285-b.x)*join),ny=R(b.y+(130-b.y)*join+sin(join*3.14)*53+sin(clock*4)*2*join);
+   const hx=R(p.x+(124-p.x)*join),hy=R(p.y+(187-p.y)*join-42*sin(join*3.14)+sin(clock*3)*2*join);
+   if(turn<.5)nina(g,nx,ny,clock,1+.38*zoom,t<.18?side:nx>285?-1:1);
+   else ShoreArt.frontSwim(g,nx,ny,clock,1+zoom);
+   if(turn>0&&turn<1)for(let i=0;i<24;i++){
+     const q=(turn+i*.414)%1;
+     d(g,'#affbff9a',nx+R(56*cos(i*3.83)),ny+28-76*q,1+i%3)
+   }
+   const face=t<.18?p.face:join<.74&&p.x>124?-1:1;
+   Actors.hero(g,hx,hy,face,clock,join<.74?'swim':'selfie',1+2*zoom);
+   camera(g,hx,hy,t);
+   if(t>1.67){
+     const snap=mix((t-1.67)/.41);
+     g.globalAlpha=snap;
+     focus(g,200,138,178-R(24*snap),103-R(18*snap),t>2?'#88ffe3':'#ffffff');
+     g.globalAlpha=1
+   }
+   g.restore()
+ }
+ function selfie(g,w,t,f){
+   const shot=t-Chapter.shutterTime;
+   if(f&&shot<0)return poseForSelfie(g,w,t,f);
+   const m=R(w/2),moment=1.55;
    Scenic.sky(g,w,10,22,moment);tint(g,w,.49);
-   local(g,m,128);
+   local(g,m,128+R(14*(1-mix(shot/.33))));
    plate(g,-145,-85,290,191,ink,4);r(g,white,-142,-82,284,184);
    g.save();g.beginPath();g.rect(-135,-75,270,149);g.clip();
    g.translate(-200,-133);
    Scenic.sky(g,400,11,0,moment);
-   const charge=mix((moment-.19)/1.36);
-   olegPortrait(g,199,90+25*charge,charge,moment);
+   olegPortrait(g,199,115,1,moment);
    Actors.hero(g,121,213,1,moment,'win',3);
-   nina(g,268,254-88*mix(moment/.9),moment,2,-1,true);
+   nina(g,268,166,moment,2,-1,true);
    g.restore();
    text(g,'БАЙКАЛ · НИНА И ТАЙГАРИО',0,84,ink);g.restore();
-   if(t>1.55&&t<1.88)tint(g,w,.9*(1-(t-1.55)/.33),'#fff');
+   if(shot>=0&&shot<.3)tint(g,w,1-mix(shot/.3),'#fff');
    if(t>4.1)tint(g,w,(t-4.1)*2.5)
  }
  function focus(g,x,y,u,v,col){
@@ -12554,31 +12810,28 @@ const ChapterArt=(()=>{
    }
    g.restore()
  }
+ function iceBurst(g,id,u){
+   const z=id%2;
+   for(let i=0;i<15;i++){
+     const x=(z?390:10)+(z?-1:1)*u*(33+i*9),y=DeepWater.row(id)+sin(i*3.78)*u*97+u*u*74;
+     const k=R((4+i%5)*(1-u/.8)),a=i+u*(3+i%6),dx=R(k*sin(a)),dy=R(k*cos(a));
+     const top=[x+dx,y+dy],foot=[x-dx,y-dy],mid=[x-dy*.55,y+dx*.55];
+     poly(g,'#379fd3',[top,mid,foot,[x+dy*.6,y-dx*.6]]);
+     poly(g,i%2?'#e4ffff':'#70ebff',[top,mid,foot]);
+     if(i%3===0)r(g,'#c9ffff',x+2,y-9,1,2)
+   }
+ }
  function battle(g,w,f,t){
    const b=f.chapter.nina,p=f.player,m=F(w/2);
    Scenic.sky(g,w,11,0,t);
    local(g,m-200,0);
    for(const j of b.blocks)Glass.pane(g,j%2?386:14,DeepWater.row(j),j,t,b.mark===j,b.aligned);
-   if(b.foam){
-     const u=.77-b.foam,z=b.last%2;
-     for(let i=0;i<15;i++){
-       const x=(z?390:10)+(z?-1:1)*u*(33+i*9),y=DeepWater.row(b.last)+sin(i*3.78)*u*97+u*u*74;
-       poly(g,i%2?'#e4ffff':'#55e4ff',[[x,y],[x+5,y-3],[x+2,y+6]])
-     }
-   }
+   if(b.foam)iceBurst(g,b.last,.77-b.foam);
    for(const h of b.shards){
      if(h.wait>0){
        d(g,ink,h.x,53,8);r(g,gold,h.x-1,48,3,6);r(g,white,h.x-1,56,3,3);
        for(let i=0;i<10;i++)r(g,'#ffd164ac',h.x,67+i*16,2,4)
-     }else{
-       local(g,h.x,h.y);
-       poly(g,'#102f52',[[-8,-10],[-3,-15],[7,-13],[9,-7],[6,3],[0,17],[-6,4]]);
-       poly(g,'#1b75ae',[[-6,-9],[-3,-13],[6,-11],[7,-6],[0,13]]);
-       poly(g,'#81ecff',[[-6,-9],[2,-6],[0,13],[-5,2]]);
-       poly(g,'#ecffff',[[-6,-9],[-2,-13],[6,-11],[2,-6]]);
-       l(g,'#efffff',-5,-8,-1,8);l(g,'#4fe4fc',6,-8,3,3);
-       r(g,'#aff7ff',-3,-20,2,4);r(g,'#57d6ff',6,-17,2,2);g.restore()
-     }
+     }else Glass.shard(g,h,t)
    }
    if(b.ice<=3&&b.phase!=='rest'){
      // Fine bubbles travel with the very same horizontal/vertical tide as the swimmer.
@@ -12590,19 +12843,8 @@ const ChapterArt=(()=>{
        d(g,'#a2edffad',x,y,2);d(g,'#1a7091',x,y,1);r(g,'#e1ffff',x-1,y-1)
      }
    }
-   if(b.phase==='aim'||b.phase==='lock'){
-     const col=b.phase==='lock'?(b.fake?'#e3a8ff':'#ff8b67'):b.aligned?mint:'#ffdf84';
-     for(let i=0;i<20;i++){
-       const z=i-10;
-       r(g,col+(abs(z)>8?'08':abs(z)>5?'14':'22'),34,b.y+z*2,332,2)
-     }
-     for(let i=0;i<32;i++)r(g,col,37+10*i+b.face*F((t*32)%10),b.y,6,2)
-   }
+   if(b.phase==='aim'||b.phase==='lock')Glass.current(g,b,t);
    if(b.phase==='dash')for(let j=0;j<12;j++)r(g,'#bfffff88',b.x-b.face*(17+j*4),b.y+sin(j*3.1+t*10)*10,11,2);
-   if(b.phase==='rest'&&b.mark>=0&&b.round>0){
-     const u=b.mark%2?367:33;
-     for(let i=0;i<5;i++)r(g,'#ebffe8aa',u+b.face*-i*5,DeepWater.row(b.mark),2,1)
-   }
    nina(g,b.x,b.y,t,1,b.face);
    if(p.safe<=0||F(t*10)%2)Actors.hero(g,p.x,p.y,p.face,t,'swim');
    if(b.trap){
@@ -12631,7 +12873,7 @@ const ChapterArt=(()=>{
    const a=c.race,x=R(a.x-cam);
    if(x<-60||x>w+90)return;
    const moving=a.started&&a.x<a.to;
-   const y=R(247+4*sin(t*(moving?4:2.1))+61*mix(dive/.38));
+   const y=Shore.swimY(a,t)+R(61*mix(dive/.38));
    for(let j=0;j<17;j++){
      const q=(j*.618+t*1.6)%1,dx=R(x-21-q*(moving?61:16)),dy=y+R(sin(9*j+q*7)*(6+q*7));
      r(g,q>.68?'#58e9ff77':'#a7ffffb0',dx,dy,moving?7-j%6:2,1+j%2)
@@ -12685,7 +12927,7 @@ const ChapterArt=(()=>{
      if(a.kind==='fruit')return FruitArt.paint(g,w,a,tag);
      if(a.kind==='chef')return cook(g,w,a);
      if(a.kind==='photo'||a.kind==='hat')return bonus(g,w,f,a);
-     if(a.kind==='selfie')return a.age<4.5?selfie(g,w,a.age):Spirit.breach(g,w,a.age-4.5,f.time)
+     if(a.kind==='selfie')return a.age<4.5?selfie(g,w,a.age,f):Spirit.breach(g,w,a.age-4.5,f.time)
    }
    const baseCam=clamp(f.cam,0,max(0,f.end-w));
    const cam=R(a?.kind==='dive'?baseCam+(p.x-w*.46-baseCam)*mix(a.age/.64):baseCam),u=t+(a?.age||0);
@@ -12698,7 +12940,7 @@ const ChapterArt=(()=>{
      }
      objects(g,s,c,cam,w,f.age+(a?.age||0));
      if(c.race){
-       if(!a||c.race.started&&a.age<.38)swimmer(g,c,cam,w,t,a?.age);
+       if(!a||c.race.started&&a.age<.38)swimmer(g,c,cam,w,f.age+(a?.age||0),a?.age);
        const {from,to}=c.race;
        if(from-cam>-32&&from-cam<w)raceFlag(g,from-cam,f.stops.at(-1).y,u);
        if(to-cam>-32&&to-cam<w)raceFlag(g,to-cam,c.pieces.at(-1).y,u)
