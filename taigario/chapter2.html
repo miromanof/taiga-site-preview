@@ -5507,7 +5507,7 @@ function previewSpawn(g,zone,sound){
     Chapter.begin(g,id,sound)
   }else if(id==='chase'||id==='selfie'){
     // Keep the normal selfie, reveal, chase and walk to the cafe.
-    Chapter.begin(g,'selfie',sound);if(id==='chase'){Object.assign(g.scene,{age:7.57,snap:true,rise:true,breakout:true,landed:true});g.ninaShot=true}
+    Chapter.begin(g,'selfie',sound);if(id==='chase'){Object.assign(g.scene,{age:Chapter.photoDuration+3.07,shotAt:0,snap:true,rise:true,breakout:true,landed:true});g.ninaShot=true}
   }
 }
 function previewStart(id){
@@ -5541,7 +5541,7 @@ function previewGrid(){
 
 const Chapter=(()=>{
  const {sin,cos,abs,min,max,sign,hypot,floor}=Math;
- const shutterTime=2.45;
+ const photoDuration=2.05;
  // Each row describes the bank width, top, gap before it, and its encounter.
  const roads=[
  [[310,217,0],[210,202,48,'stall'],[174,187,59,'bee'],[281,219,70,'vole'],[159,182,52,'stall'],[175,212,82],[270,222,72,'camp'],[240,204,49,'vole'],[171,173,63,'stall'],[173,209,94,'bee'],[295,220,63,'vole'],[176,184,68,'stall'],[242,202,85,'camp'],[189,180,69,'bee'],[268,219,80,'vole'],[145,198,70,'stall'],[150,177,70],[313,214,85,'bakery']],
@@ -5629,6 +5629,9 @@ const Chapter=(()=>{
     }else if(kind==='hat'){
       Shore.climbStart(a);
       sound('swish')
+    }else if(kind==='selfie'){
+      Object.assign(a,{x:148,y:118,ready:false,locked:false,snap:false});
+      sound('finish')
     }else if(kind==='fruit'){Harvest.init(a);sound('camp')}
     else if(kind==='dive'&&g.chapter.race.won)sound('treasure');
     else sound(kind==='dive'?'fracture':'finish')
@@ -5671,11 +5674,22 @@ const Chapter=(()=>{
      if(!a.wet&&a.age>.8){a.wet=true;sound('splash')}
      if(a.age>=1.85)zone(11)
    }else if(a.kind==='selfie'){
-     if(a.age>=shutterTime&&!a.snap){a.snap=true;sound('shutter');g.ninaShot=true}
-     if(!a.rise&&a.age>=4.5){a.rise=true;sound('bubbles')}
-     if(!a.breakout&&a.age>=5.16){a.breakout=true;sound('splash')}
-     if(!a.landed&&a.age>=6.16){a.landed=true;sound('land')}
-     if(a.age>=7.58){
+     if(!a.snap){
+       // Release the swimming controls before accepting any camera input.
+       if(!a.ready){a.ready=a.age>=1.48;return}
+       const dx=Number(!!k.right)-Number(!!k.left),dy=Number(!!k.down)-Number(!!k.up);
+       a.x=clamp(k.click?k.click[0]:a.x+dx*133*dt,148,252);
+       a.y=clamp(k.click?k.click[1]:a.y+dy*133*dt,96,162);
+       a.locked=abs(a.x-203)<=19&&abs(a.y-130)<=19;
+       if(!a.locked){if(k.photo)a.hintUntil=a.age+1.6;return}
+       if(!k.photo)return;
+       a.snap=true;a.ready=false;a.shotAt=a.age;g.ninaShot=true;sound('shutter')
+     }
+     const shore=a.age-a.shotAt-photoDuration;
+     if(!a.rise&&shore>=0){a.rise=true;sound('bubbles')}
+     if(!a.breakout&&shore>=.66){a.breakout=true;sound('splash')}
+     if(!a.landed&&shore>=1.66){a.landed=true;sound('land')}
+     if(shore>=3.08){
        g.finishTicks=g.ticks-g.roomTicks;g.speedBonus=clamp(925-floor(g.finishTicks/120),0,300);
        const width=max(480,g.width);
        Object.assign(g,{stage:BOSS,scene:null,chapter:null,cam:0,end:width,plats:[[0,220,width]],boss:{life:0,x:width*.62,y:220,pose:'defeat'},fx:[],toastTime:0,omulSeen:true});
@@ -5811,7 +5825,7 @@ const Chapter=(()=>{
    const focus=c.race?.from?clamp(1+(p.x-c.race.from)/445,0,1):0;
    g.cam+=(clamp(p.x-g.width*(.31+.15*focus),0,g.end-g.width)-g.cam)*(1-Math.exp(-dt*12))
  }
- return {init,step,scene,begin,shutterTime}
+ return {init,step,scene,begin,photoDuration}
 })();
 
 
@@ -10907,7 +10921,11 @@ function createSwimStick(canvas){
     return {left:lastX<0,right:lastX>0,up:lastY<0,down:lastY>0}
   }
   draw();
-  return {press,move,steer,reset,layout}
+  function aim(k){
+    if(id===null)return k;
+    return {...k,left:x<-.2,right:x>.2,up:y<-.2,down:y>.2}
+  }
+  return {press,move,steer,aim,reset,layout}
 }
 
 ;
@@ -12044,46 +12062,57 @@ const Glass=(()=>{
  // A pressure wave travels from the nose towards the selected side. Its
  // colour locks at the same moment as the direction in DeepWater.step.
  function current(g,b,t){
-   const locked=b.phase==='lock',nose=b.x+b.face*48;
+   const locked=b.phase==='lock',nose=b.x+b.face*41;
    const len=R((200+b.face*170-nose)*b.face);
    const [water,light]=locked?(b.fake?['#da78ff','#fce2ff']:['#ff503d','#ffdb95']):
      b.aligned?['#42f2c3','#ddffda']:['#ffc451','#fff7cc'];
    const speed=locked?1.86:1.04,pulse=(t*speed)%1;
-   g.save();g.translate(R(nose),R(b.y));g.scale(b.face,1);
-   for(let x=0;x<len;x+=3){
+   // Start inside the muzzle. Both rims, their glow and the bubbles follow
+   // one expanding envelope and fade into the ice at the far end.
+   const spread=x=>{
+     const u=clamp(x/50,0,1);
+     return u*u*(3-2*u)
+   };
+   g.save();g.translate(R(nose),R(b.y)-1);g.scale(b.face,1);
+   for(let x=0;x<len;x+=2){
+     g.globalAlpha=min(1,(len-x)/27);
      const q=x/len,wave=sin(3.14*q);
      const y=R(wave*(locked?1.1:2.6)*sin(q*14-t*7));
      const crest=max(0,1-abs(q-pulse)*4.4);
-     const radius=R(10+5*wave+crest*3+2*sin(19*q-8*t));
-     r(g,water+(locked?'1f':'10'),x,y-radius-4,3,radius*2+8);
-     r(g,water+(locked?'38':'22'),x,y-radius,3,radius*2);
-     r(g,water+(locked?'46':'25'),x,y-R(radius*.58),3,R(radius*.58)*2)
+     const open=spread(x),radius=R(1+open*(9+5*wave+crest*3+2*sin(19*q-8*t)));
+     const halo=radius+R(open*4),core=R(radius*.58);
+     r(g,water+(locked?'1f':'10'),x,y-halo,2,halo*2);
+     r(g,water+(locked?'38':'22'),x,y-radius,2,radius*2);
+     r(g,water+(locked?'46':'25'),x,y-core,2,core*2)
    }
    for(let side of [-1,1]){
-     let prev=side*9;
-     for(let x=0;x<len;x+=3){
+     let prev=0;
+     for(let x=2;x<len;x+=2){
+       g.globalAlpha=min(1,(len-x)/27);
        const q=x/len,wave=sin(3.14*q),a=q*16-t*7;
        const crest=max(0,1-abs(q-pulse)*5);
-       const y=R(side*(9+wave*((locked?0:3)+sin(a)*3)+crest*2)+wave*sin(a*.74)*3);
-       l(g,water+(locked?'68':'38'),x,prev+side,x+3,y+side,2);
-       l(g,water+(locked?'ee':'b2'),x,prev,x+3,y);
-       if(crest>.42)l(g,light,x,prev,x+3,y);
+       const y=R(spread(x)*(side*(9+wave*((locked?0:3)+sin(a)*3)+crest*2)+wave*sin(a*.74)*3));
+       l(g,water+(locked?'68':'38'),x-2,prev+side,x,y+side,2);
+       l(g,water+(locked?'ee':'b2'),x-2,prev,x,y);
+       if(crest>.42)l(g,light,x-2,prev,x,y);
        prev=y
      }
    }
    // Isolated highlights and buoyant bubbles, leaving the swimmer readable.
    for(let j=0;j<20;j++){
      const q=(j*.618+t*speed*(.58+.03*(j%7)))%1;
-     const x=R(len*q),y=R((j%2?1:-1)*(2+(j%4)*2+3*sin(j*13+q*7)));
+     const x=R(len*q),y=R(spread(x)*(j%2?1:-1)*(2+(j%4)*2+3*sin(j*13+q*7)));
+     g.globalAlpha=min(spread(x),(len-x)/27);
      if(j%4===0){
        d(g,light+'bb',x,y,2);d(g,'#0e5771',x,y,1);r(g,'#f3ffff',x-1,y-1)
      }else r(g,light+'cd',x,y,1+j%5)
    }
    if(locked)for(let i=0;i<2;i++){
      const q=(pulse+i*.5)%1,x=R(len*q);
+     g.globalAlpha=min(spread(x),(len-x)/27);
      // Bent glints roll along the two sides in the direction of the dash.
      for(const side of [-1,1]){
-       const y=side*R(10+3*sin(t*9+q*18));
+       const y=side*R(spread(x)*(10+3*sin(t*9+q*18)));
        l(g,light,x-8,y+side*2,x,y);
        l(g,light,x,y,x+3,y-3*side)
      }
@@ -12594,76 +12623,51 @@ const ChapterArt=(()=>{
    }
    if(t>4.6){tint(g,w,mix((t-4.6)*2)*.73);atlas(g,m,t-4.6);tint(g,w,mix((t-8.45)*2.5))}
  }
- function camera(g,x,y,t){
-   // Lift the camera out of the pack and swing the wrist strap behind it.
-   const lift=mix((t-1.11)/.66),open=mix((t-1.08)/.25);
-   if(!open)return;
-   const u=R(x+24+42*lift),v=R(y-13-37*lift-10*sin(3.14*lift));
-   const a=x+14,b=y-36,hand=u-21;
-   for(const [col,thick] of [[ink,12],['#bc471f',9],['#ff9b23',6],['#ffdc51',3]]){
-     l(g,col,a-5,b-5,a-1+R(8*lift),b+4,thick);
-     l(g,col,a-1+R(8*lift),b+4,hand-4,v-3,thick)
+ function viewfinder(g,w,a){
+   const x=R(a.x),y=R(a.y),u=128,v=76,start=200-F(w/2),end=start+w;
+   const shade='#020f25a6',c=a.locked?mint:gold;
+   r(g,shade,start,0,w,y-v);r(g,shade,start,y+v,w,270-y-v);
+   r(g,shade,start,y-v,x-u-start,v*2);r(g,shade,x+u,y-v,end-x-u,v*2);
+   for(const side of [-1,1]){
+     r(g,c+'88',x-u,y+side*v,u*2,1);r(g,c+'88',x+side*u,y-v,1,v*2);
+     r(g,c,x-5,y+side*v,11,2);r(g,c,x+side*u,y-4,2,9)
    }
-   local(g,u,v);
-   for(let j=0;j<20;j++){
-     const q=j/19;
-     const sx=21+R(6*sin(3.14*q)+q*(6*sin(t*7)-11)),sy=R(q*26-5);
-     r(g,ink,sx-1,sy,5,3);r(g,'#ff6940',sx,sy,3,2)
-   }
-   const half=R(25*open),h=R(15*open);
-   g.save();g.beginPath();g.rect(-half,-h-6,half*2+1,h*2+8);g.clip();
-   Coast.sprite(g,'ninaSelfie',0,0,54,46,c=>{
-     plate(c,-24,-13,49,29,ink,3);r(c,ink,-9,-18,20,7);r(c,'#90adbe',-7,-16,16,5);
-     r(c,white,-5,-15,12,3);r(c,ink,-20,-16,10,5);r(c,'#f85731',-18,-15,6,3);
-     plate(c,-22,-11,45,24,'#c4deee',2);r(c,'#fff7d9',-20,-11,40,2);
-     r(c,'#344358',-22,-5,45,15);r(c,'#1c2a43',-21,-4,8,13);
-     r(c,'#7392a1',-20,-4,2,12);r(c,'#ffbe51',-20,-8,7,3);
-     r(c,'#9b410d',15,-3,6,5);r(c,'#ed5f27',15,-3,5,4);
-     for(const [rad,color] of [[13,ink],[11,'#638095'],[10,white],[9,ink],[7,'#336687'],[6,'#098faa'],[5,'#153156'],[4,'#0c182d']])d(c,color,1,1,rad);
-     d(c,'#9affff',-2,-2,2);r(c,'#ffffff',-3,-3,2,2);r(c,'#71ffe9',3,5,3);r(c,white,5,3)
-   });
-   g.restore();
-   if(t>1.8){
-     if(F(t*9)%2)r(g,'#fff5b4',15,-3,4,3);
-     if(t>2.27)spark(g,0,-15,2+R(8*mix((t-2.27)/.18)),'#fffef1')
-   }
-   d(g,ink,-21,3,6);d(g,'#14737d',-21,3,4);r(g,'#5bffda',-24,0,6,3);g.restore()
+   focus(g,x,y+1,u,v,ink);focus(g,x,y,u,v,c);
+   const adjust=abs(a.x-203)>19?(x<203?'ВПРАВО':'ВЛЕВО'):(y<130?'ВНИЗ':'ВВЕРХ');
+   const tip=a.locked?'ОБА В КАДРЕ · СНИМАЙ!':a.hintUntil>a.age?'СДВИНЬ РАМКУ '+adjust:'НАВЕДИ РАМКУ НА ДВОИХ';
+   tag(g,200,9,tip,c)
  }
  function poseForSelfie(g,w,t,f){
    const b=f.chapter.nina,p=f.player,m=F(w/2);
-   const clock=f.time+t,join=mix((t-.18)/.98),zoom=mix((t-.54)/.67);
+   const clock=f.time+t,swim=mix((t-.16)/.82),join=mix((t-.5)/.94);
    Scenic.sky(g,w,11,0,clock);
    local(g,m-200,0);
    if(t<.77&&b.last!=null)iceBurst(g,b.last,t);
-   const side=b.x<200?-1:1,turn=mix((t-.61)/.36);
-   const nx=R(b.x+(285-b.x)*join),ny=R(b.y+(130-b.y)*join+sin(join*3.14)*53+sin(clock*4)*2*join);
-   const hx=R(p.x+(124-p.x)*join),hy=R(p.y+(187-p.y)*join-42*sin(join*3.14)+sin(clock*3)*2*join);
-   if(turn<.5)nina(g,nx,ny,clock,1+.38*zoom,t<.18?side:nx>285?-1:1);
-   else ShoreArt.frontSwim(g,nx,ny,clock,1+zoom);
+   // Nina turns back at the broken ice, passes under the swimmer and poses.
+   const side=b.x<200?-1:1,turn=mix((t-.86)/.4);
+   const meetX=clamp(p.x+side*74,46,354),meetY=clamp(p.y-9,76,211);
+   const nearX=b.x+(meetX-b.x)*swim,nearY=b.y+(meetY-b.y)*swim;
+   const nx=R(nearX+(246-nearX)*join+2*sin(clock*2)*join);
+   const ny=R(nearY+(116-nearY)*join+sin(join*3.14)*(side<0?54:15)+sin(clock*3)*2*join);
+   const hx=R(p.x+(136-p.x)*join),hy=R(p.y+(171-p.y)*join-26*sin(join*3.14)+sin(clock*2.7)*2*join);
+   if(turn<.5)nina(g,nx,ny,clock,1+.32*join,t<.16?side:-side);
+   else ShoreArt.frontSwim(g,nx,ny,clock,1+.43*join);
    if(turn>0&&turn<1)for(let i=0;i<24;i++){
      const q=(turn+i*.414)%1;
-     d(g,'#affbff9a',nx+R(56*cos(i*3.83)),ny+28-76*q,1+i%3)
+     d(g,'#affbff9a',nx+R(50*cos(i*3.83)),ny+28-76*q,1+i%3)
    }
-   const face=t<.18?p.face:join<.74&&p.x>124?-1:1;
-   Actors.hero(g,hx,hy,face,clock,join<.74?'swim':'selfie',1+2*zoom);
-   camera(g,hx,hy,t);
-   if(t>1.67){
-     const snap=mix((t-1.67)/.41);
-     g.globalAlpha=snap;
-     focus(g,200,138,178-R(24*snap),103-R(18*snap),t>2?'#88ffe3':'#ffffff');
-     g.globalAlpha=1
-   }
+   const face=t<.16?p.face:join<.74&&p.x>136?-1:1;
+   Actors.hero(g,hx,hy,face,clock,join<.78?'swim':'win',1+1.68*join);
+   if(f.scene.ready)viewfinder(g,w,f.scene);
    g.restore()
  }
- function selfie(g,w,t,f){
-   const shot=t-Chapter.shutterTime;
-   if(f&&shot<0)return poseForSelfie(g,w,t,f);
+ function selfie(g,w,shot,f){
    const m=R(w/2),moment=1.55;
    Scenic.sky(g,w,10,22,moment);tint(g,w,.49);
    local(g,m,128+R(14*(1-mix(shot/.33))));
    plate(g,-145,-85,290,191,ink,4);r(g,white,-142,-82,284,184);
    g.save();g.beginPath();g.rect(-135,-75,270,149);g.clip();
-   g.translate(-200,-133);
+   g.translate(-200-R((f.scene.x-200)*.27),-133-R((f.scene.y-130)*.22));
    Scenic.sky(g,400,11,0,moment);
    olegPortrait(g,199,115,1,moment);
    Actors.hero(g,121,213,1,moment,'win',3);
@@ -12671,7 +12675,7 @@ const ChapterArt=(()=>{
    g.restore();
    text(g,'БАЙКАЛ · НИНА И ТАЙГАРИО',0,84,ink);g.restore();
    if(shot>=0&&shot<.3)tint(g,w,1-mix(shot/.3),'#fff');
-   if(t>4.1)tint(g,w,(t-4.1)*2.5)
+   if(shot>Chapter.photoDuration-.4)tint(g,w,1+(shot-Chapter.photoDuration)*2.5)
  }
  function focus(g,x,y,u,v,col){
    for(const i of [-1,1])for(const j of [-1,1]){
@@ -12927,7 +12931,11 @@ const ChapterArt=(()=>{
      if(a.kind==='fruit')return FruitArt.paint(g,w,a,tag);
      if(a.kind==='chef')return cook(g,w,a);
      if(a.kind==='photo'||a.kind==='hat')return bonus(g,w,f,a);
-     if(a.kind==='selfie')return a.age<4.5?selfie(g,w,a.age,f):Spirit.breach(g,w,a.age-4.5,f.time)
+     if(a.kind==='selfie'){
+       if(!a.snap)return poseForSelfie(g,w,a.age,f);
+       const shot=a.age-a.shotAt;
+       return shot<Chapter.photoDuration?selfie(g,w,shot,f):Spirit.breach(g,w,shot-Chapter.photoDuration,f.time)
+     }
    }
    const baseCam=clamp(f.cam,0,max(0,f.end-w));
    const cam=R(a?.kind==='dive'?baseCam+(p.x-w*.46-baseCam)*mix(a.age/.64):baseCam),u=t+(a?.age||0);
@@ -13020,9 +13028,10 @@ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 let width=480,scale=1,isHelp=false,muted=false,clock=0,previous=0,acc=0,activeMode='';
 const keys=new Set(),pointers=new Map();
 let leagueRun=null;
-let sceneTap=null,swipe=null;
+let sceneTap=null,swipe=null,framing=null;
 const inWater=()=>f.stage===1||f.stage===11;
-const viewState=()=>f.mode+f.stage+!!f.chase+(f.scene?.kind||"");
+const selfieReady=()=>f.scene?.kind==='selfie'&&f.scene.ready;
+const viewState=()=>f.mode+f.stage+!!f.chase+(f.scene?.kind||"")+selfieReady();
 let jumpTap=false,isBoard=false,journey=null,prevMask=-1;
 function recordStep(input){
   if(journey&&journey.ticks<=216000){
@@ -13479,7 +13488,7 @@ function buttonArt(){
   }
 }
 function release(){
-  sceneTap=swipe=null;
+  sceneTap=swipe=framing=null;
   jumpTap=false;keys.clear();
   for(const id of pointers.keys())liftPointer(id)
 }
@@ -13518,7 +13527,10 @@ function show(){
   const playingTouch=touch&&mode==='playing'&&!gulp&&!f.chase?.reveal&&!f.chase?.hit;
   $('pad').hidden=!playingTouch||inWater()||!!f.scene&&f.scene.kind!=='hat';
   $('jump').hidden=f.scene?.kind==='hat';
-  $('swimStick').hidden=!playingTouch||!inWater()||!!f.scene;
+  $('swimStick').hidden=!playingTouch||!inWater()||!!f.scene&&!selfieReady();
+  $('swimStick').setAttribute('aria-label',selfieReady()?'Двигай рамку снимка':'Джойстик. Веди пальцем в сторону движения.');
+  $('shutter').setAttribute('aria-label',selfieReady()?'Сфотографировать Тайгарио и Нину':'Сфотографировать омуля');
+  $('shutter').setAttribute('aria-keyshortcuts',selfieReady()?'Space Enter':'Space');
   cameraButton();
   $('actions').hidden=!!isBoard;$('save').hidden=!won;
   $('leave').hidden=!(isHelp||isBoard);
@@ -13612,6 +13624,7 @@ function show(){
     pause&&f.room?'<p>'+f.room.title+' · '+Math.ceil(f.room.remaining)+' с</p><p>'+(f.room.water?'Плыви за голубыми кристаллами.':f.room.hut?'Прыгни на первую белку и держи вправо.':'Беги по полу или прыгай по уступам. Снизу на них шипы!')+'</p>':
     pause&&f.scene?.kind==='photo'?'<p>Жми на птиц. У тебя 12 кадров. Две птицы в кадре принесут бонус.</p>':
     pause&&f.scene?.kind==='hat'?'<p>Управляй влево и вправо. Тайгарио подпрыгивает сам.</p>':
+    pause&&f.scene?.kind==='selfie'&&!f.scene.snap?'<p>Помести Нину и Тайгарио в кадр. '+(touch?'Двигай рамку пальцем или джойстиком. Когда она позеленеет, нажми на камеру.':'Двигай рамку мышью или стрелками. Когда она позеленеет, нажми пробел.')+'</p>':
     pause&&f.chase?.reveal?'<p>Нина уплыла. Что там за шум?</p>':
     pause&&f.trip?'<p><b>'+f.trip.name+'</b></p><p>'+f.trip.tip+'</p>':
     pause&&f.chase?.hit?'<p>Тайгарио в пасти омуля! Что дальше?</p>':
@@ -13874,6 +13887,28 @@ function fruitContact(e){
  return [Math.round(view.width*(turn?(e.clientY-b.top)/b.height:(e.clientX-b.left)/b.width))-Math.floor(view.width/2)+200,
  Math.round(270*(turn?(b.right-e.clientX)/b.width:(e.clientY-b.top)/b.height))]
 }
+// A tap places the focus. A drag moves it relative to the starting frame,
+// so the player can keep a thumb clear of the two faces.
+view.addEventListener('pointerdown',e=>{
+ if(f.mode!=='playing'||!selfieReady()||e.button!==0||framing)return;
+ e.preventDefault();
+ const [x,y]=fruitContact(e);
+ framing={id:e.pointerId,x,y,fx:f.scene.x,fy:f.scene.y,moved:false};
+ try{view.setPointerCapture(e.pointerId)}catch{}
+});
+function frameMove(e){
+ const a=framing;
+ if(!a||a.id!==e.pointerId)return;
+ if(!selfieReady()||f.mode!=='playing'){framing=null;return}
+ const [x,y]=fruitContact(e),dx=x-a.x,dy=y-a.y;
+ if(Math.abs(dx)+Math.abs(dy)>3)a.moved=true;
+ if(a.moved)sceneTap=[Math.round(a.fx+dx),Math.round(a.fy+dy)];
+ else if(e.type==='pointerup')sceneTap=[x,y];
+ if(e.type==='pointerup')framing=null
+}
+window.addEventListener('pointermove',frameMove);
+window.addEventListener('pointerup',frameMove);
+for(const name of ['pointercancel','lostpointercapture'])window.addEventListener(name,e=>{if(framing?.id===e.pointerId)framing=null});
 function sliceMove(e){
  if(!swipe||e.pointerId!==swipe.id)return;
  const a=f.scene;if(f.mode!=='playing'||a?.kind!=='fruit'||a.done||a!==swipe.scene){swipe=null;return}
@@ -13901,7 +13936,8 @@ view.addEventListener('pointerdown',e=>{
 });
 function inputStep(k){
   const oldChase=f.chase,caught=oldChase?.hit,swimming=inWater();
-  if(swimming)k=stick.steer(k,f.trip||f.room||f.player);
+  if(selfieReady())k=stick.aim(k);
+  else if(swimming)k=stick.steer(k,f.trip||f.room||f.player);
   if(sceneTap){k={...k,click:sceneTap};sceneTap=null}
   // A release and re-press can arrive in the same display frame. Record both edges.
   if(jumpTap&&(f.trip||f.chase||f.room||f.player).held&&f.stage!==1)recordStep({...k,up:false});
@@ -13919,8 +13955,7 @@ function inputStep(k){
   if(activeMode!==viewState()){
     // Never carry a finger from a hidden control into the next level.
     if(swimming!==inWater()||f.stage>=BOSS){
-      keys.clear();
-      for(const id of pointers.keys())liftPointer(id)
+      release()
     }
     jumpTap=false;show();acc=0
   }
@@ -13936,7 +13971,7 @@ function pressJump(){
 }
 let shutterArt='';
 function cameraButton(){
-  const el=$('shutter'),a=f.room?.hunt;
+  const el=$('shutter'),a=selfieReady()?f.scene:f.room?.hunt;
   const visible=f.mode==='playing'&&a?.ready&&!a.outcome;
   if(!visible){if(!el.hidden)el.hidden=true;return}
   if(el.hidden)el.hidden=false;
@@ -13951,6 +13986,7 @@ function cameraButton(){
   text(c,label,37,35,'#0a1e2c')
 }
 function snap(){
+  if(f.mode==='playing'&&selfieReady()){inputStep({photo:true});paint();return}
   const a=f.room?.hunt;
   if(f.mode!=='playing'||!a?.ready||a.cool||a.outcome)return;
   recordStep({...stick.steer(controls(),f.room),photo:true});acc-=tick;paint()
@@ -13979,9 +14015,10 @@ window.addEventListener('keydown',e=>{
     if((e.code==='Enter'||e.code==='Space')&&document.activeElement===document.body&&f.mode==='title'&&!isHelp&&!isBoard){e.preventDefault();selectMode()}
     return
   }
+  if(f.scene?.kind==='selfie'&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();if(!e.repeat)snap();return}
   if(f.room?.hunt&&e.code==='Space'){e.preventDefault();if(!e.repeat)snap();return}
   const key=gameKey(e.code);
-  if(key){e.preventDefault();if(!e.repeat&&!f.chase?.reveal&&!f.chase?.hit){const jump=key==='up'&&!controls().up;keys.add(key);if(jump)pressJump()}}
+  if(key){e.preventDefault();if(!e.repeat&&!f.chase?.reveal&&!f.chase?.hit){const jump=key==='up'&&!controls().up&&!selfieReady();keys.add(key);if(jump)pressJump()}}
 });
 window.addEventListener('keyup',e=>keys.delete(gameKey(e.code)));
 function setButton(p,button){
@@ -14092,7 +14129,7 @@ let jumpCue=false;
 function paint(){
   const cue=!!(f.mode==='playing'&&f.chase?.prompt?.go&&!f.chase.hit);
   if(cue!==jumpCue){jumpCue=cue;$('jump').classList.toggle('jump-cue',cue)}
-  if(f.room?.water)cameraButton();
+  if(f.room?.water||selfieReady())cameraButton();
   if(f.mode==='title')Draw.title(ctx,view.width,270,motion.matches?0:clock,party);
   else if(f.mode==='swallowed')rect(ctx,'#020a15',0,0,view.width,270);
   else if(f.chase?.reveal)OmulReveal.draw(ctx,view.width,f);
