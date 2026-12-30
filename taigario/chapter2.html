@@ -5191,7 +5191,18 @@ const Shore=(()=>{
    if(u===1&&!a.won){
      a.won=g.hatCaught=true;g.extras+=60;sound('treasure')
    }
-   if(v===1){a.done=.88;a.vy=0;sound('land')}
+   if(v===1){a.done=.42+leap+fall;a.vy=0;sound('land')}
+ }
+ // Keep the entire bonus exit on the scene clock. The level, score timer
+ // and hazards stay paused until the player's boots touch the ground.
+ const leap=.68,fall=.43;
+ function jumpBack(a,sound){
+   if(a.done>leap+fall)return;
+   if(!a.home){a.home={x:207};sound('jump')}
+   const h=a.home;
+   h.arc=clamp(1-(a.done-fall)/leap,0,1);
+   if(!h.rushing&&h.arc>=.64){h.rushing=true;sound('swish')}
+   if(a.done<=fall)h.drop=clamp(1-a.done/fall,0,1)
  }
  function climb(g,a,k,dt,sound){
    if(a.catchHat)return finishClimb(g,a,sound);
@@ -5232,7 +5243,7 @@ const Shore=(()=>{
      a.fallY=a.y-a.cam;a.done=.64;sound('swish')
    }
  }
- return {populate,roam,climbStart,climb}
+ return {populate,roam,climbStart,climb,jumpBack}
 })();
 
 ;
@@ -5572,9 +5583,16 @@ const Chapter=(()=>{
          drift(a,dt);
          if(!a.snap&&a.done<=2.92){a.snap=true;sound('shutter')}
        }
-       if((a.done-=dt)<=0){
+       a.done-=dt;
+       if(a.kind==='hat'&&a.won)Shore.jumpBack(a,sound);
+       if(a.done<=0){
          finishSide(g,sound);
-         if(a.kind==='hat'&&!a.won){
+         if(a.home){
+           const p=g.player;
+           p.held=k.up;p.vy=0;p.floor=true;p.ride=g.chapter.side;
+           g.chapter.touchdown={at:g.time,x:p.x,y:p.y};
+           sound('land')
+         }else if(a.kind==='hat'){
            g.chapter.hatReturn=dt;
            sound('swish')
          }
@@ -12476,6 +12494,12 @@ const ChapterArt=(()=>{
      r(g,white,x+k-1,top+1,2,2)
    }
  }
+ function slipstream(g,x,y,t){
+   for(let j=0;j<6;j++){
+     const q=(j*.37+t*4)%1;
+     r(g,j%2?'#fff5baad':'#ffe19a8c',x+(j%2?1:-1)*(11+2*j),y-13-q*31,1,3+9*(1-q))
+   }
+ }
  function bonus(g,w,f,a){
    const m=F(w/2),t=a.age,photo=a.kind==='photo';
    if(photo)Scenic.sky(g,w,8,0,t);
@@ -12503,26 +12527,32 @@ const ChapterArt=(()=>{
      }
      for(const b of a.birds)if(b.y-a.cam>-23&&b.y-a.cam<293)bird(g,b.x,b.y-a.cam,t,2,b.face||1);
      const lost=a.done&&!a.won,age=lost?.64-a.done:0;
-     const u=a.x,v=lost?a.fallY+age*(max(90,a.vy)+520*age):a.y-a.cam;
+     const home=a.home,q=home?.arc||0,deck=a.y-a.cam;
+     // Clear the left end of the log on the way up. Let the whole hat
+     // leave the bottom of the frame before cutting to the gorge.
+     const u=home?home.x+(a.x-home.x)*(1-q)**3:a.x;
+     const v=lost?a.fallY+age*(max(90,a.vy)+520*age):deck+(305-deck)*q*q-132*q*(1-q);
      const h=a.catchHat,hit=h?t-h.at-h.lift:-1;
      if(a.guard>0)for(let i=0;i<3;i++)spark(g,u+13*sin(i*2+t*7),v-37+3*cos(i*2+t*7),2,gold);
      if(h&&hit<.1)for(let j=0;j<5;j++){
        const k=(j*.39+(t-h.at)*4)%1;
        r(g,'#ffecacb5',u+(j%2?1:-1)*(10+j),v+3+18*k,1,7-5*k)
      }
-     Actors.hero(g,u,v,h?.face??(a.vx>=0?1:-1),t,a.won&&a.done?'win':lost||a.vy>0?'fall':'jump',1,!a.won);
+     if(home){
+       if(home.rushing)slipstream(g,u,v,t);
+       Actors.hero(g,u,v,-1,t,q<66/(437-deck)?'jump':'fall')
+     }else Actors.hero(g,u,v,h?.face??(a.vx>=0?1:-1),t,a.won&&a.done?'win':lost||a.vy>0?'fall':'jump',1,!a.won);
      if(!a.done&&!a.won)Spirit.hat(g,a,t,u,v);
      if(a.won&&hit<.48)for(let j=0;j<10;j++){
        const theta=j*.6283,rad=12+hit*(55+15*(j%3));
        spark(g,h.hat+cos(theta)*rad,a.airY+sin(theta)*rad+hit*hit*66,hit<.24?2:1,j%2?'#fffbd8':gold)
      }
-     tag(g,200,9,'ШАПКУ СДУЛО!  ·  '+a.best+' / 28  ·  '+Math.ceil(max(0,48-t))+' С',gold);
+     if(!home)tag(g,200,9,'ШАПКУ СДУЛО!  ·  '+a.best+' / 28  ·  '+Math.ceil(max(0,48-t))+' С',gold);
      if(t<3.2)tag(g,200,28,'РУЛИ ВЛЕВО И ВПРАВО · ОБХОДИ ПТИЦ');
-     if(hit>.37)tag(g,200,42,'ПОЙМАЛ!  +60',gold);
+     if(hit>.37&&!home)tag(g,200,42,'ПОЙМАЛ!  +60',gold);
      if(lost)r(g,'rgba(9,24,49,'+mix((age-.19)/.45)+')',200-m,0,w,270)
    }
-   g.restore();
-   if(a.won&&a.done&&a.done<.18)tint(g,w,1-a.done/.18)
+   g.restore()
  }
  function battle(g,w,f,t){
    const b=f.chapter.nina,p=f.player,m=F(w/2);
@@ -12649,7 +12679,8 @@ const ChapterArt=(()=>{
    if(f.penaltyUntil>f.time)tag(g,x+28,y+62,'-'+f.lastPenalty,'#ffb398')
  }
  function draw(g,w,f,t){
-   const a=f.scene,s=f.stage,p=f.player,c=f.chapter,m=F(w/2);
+   const home=f.scene?.home,returning=home?.drop!==undefined;
+   const a=returning?null:f.scene,s=f.stage,p=f.player,c=f.chapter,m=F(w/2);
    if(a){
      if(a.kind==='fruit')return FruitArt.paint(g,w,a,tag);
      if(a.kind==='chef')return cook(g,w,a);
@@ -12687,7 +12718,14 @@ const ChapterArt=(()=>{
        ShoreArt.peek(g,p.x-cam+79,p.y+11,v*1.72,u,true)
      }
      const pose=a?dive?'scared':'run':f.mode==='falling'?'fall':!p.floor?p.vy<0?'jump':'fall':abs(p.vx)>6?'run':'idle';
-     if(c.hatReturn){
+     const mark=c.touchdown,landed=mark?t-mark.at:1;
+     if(returning){
+       const q=home.drop,start=m-200+home.x,end=R(p.x-cam);
+       const x=R(start+(end-start)*mix(q)),y=R(-4+(p.y+4)*q*(.93+.07*q));
+       d(g,'#1b152986',end,R(p.y),4+R(8*q),2);
+       if(q<.91)slipstream(g,x,y,f.scene.age);
+       Actors.hero(g,x,y,-1,t,'fall')
+     }else if(c.hatReturn){
        const age=c.hatReturn,x=R(p.x-cam),y=R(p.y);
        const drop=clamp(age/.44,0,1),h=clamp((age-.37)/.8,0,1);
        const spin=1-h;
@@ -12696,7 +12734,14 @@ const ChapterArt=(()=>{
        if(h<1)Spirit.hat(g,{hat:x+(71+32*sin(7*h))*spin,airY:-18+(y-7)*h*h,tilt:cos(10*h)*spin},t,x,y);
        if(h===1)for(let j of [-1,1])spark(g,x+14*j,y-27,3,gold);
        if(age<.15)tint(g,w,1-age/.15)
-     }else if(a||p.safe<=0||F(t*10)%2)Actors.hero(g,p.x-cam+(dive?0:v*96),p.y+(dive?max(0,v-.56)**2*451:0),p.face,u,pose);
+     }else if(a||landed<.26||p.safe<=0||F(t*10)%2)Actors.hero(g,p.x-cam+(dive?0:v*96),p.y+(dive?max(0,v-.56)**2*451:0),p.face,u,pose);
+     if(landed<.26){
+       const q=landed/.26;
+       for(const side of [-1,1])for(let i=0;i<5;i++){
+         const x=mark.x-cam+side*(4+(9+i*5)*q),y=mark.y-2-4*q*(1-q)*(4+3*(i%3));
+         r(g,i%2?'#ffc278':'#fff4c4',x,y,4*(1-q),2*(1-q))
+       }
+     }
      if(dive&&v>.95){
        g.save();g.globalAlpha=mix((v-.95)/.53);
        Scenic.sky(g,w,11,0,u);
@@ -12712,6 +12757,7 @@ const ChapterArt=(()=>{
      else if(e.type==='prize')Spirit.reward(g,x,y,e,t);
      else spark(g,x,y,e.left>.26?2:1,e.type==='hit'?'#ff764d':e.type==='bubble'?mint:gold)
    }
+   if(returning)return;
    if(!a)hud(g,w,f);
    else if(a.kind==='dive'&&c.race.won!==undefined){
      const race=c.race;
@@ -12719,7 +12765,7 @@ const ChapterArt=(()=>{
      tag(g,m,52,race.won?'ТЫ ОБОГНАЛ НИНУ!  +'+race.bonus:'НИНА ПЕРВАЯ!',race.won?gold:mint);
      g.restore()
    }
-   if(!a&&s!==11&&f.age<.35)tint(g,w,1-f.age/.35)
+   if(!a&&s!==11&&!c.touchdown&&f.age<.35)tint(g,w,1-f.age/.35)
  }
  return {draw,food,selfie}
 })();
