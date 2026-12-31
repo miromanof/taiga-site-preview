@@ -17916,7 +17916,7 @@ function advanceSide(k){
          if(b!==s.lastRope&&!s.lock&&!s.floor&&abs(x-s.x)<46&&s.y>y-68&&s.y<y+43){s.rope=b;s.jump=s.coyote=0;playSound('swish')}
          continue
        }
-       const edge=b.kind==='firefly'?10:-5;if(s.x<b.x+edge||s.x>b.x+b.w-edge)continue;
+       const edge=b.kind==='firefly'?fireflyInset:-5;if(s.x<b.x+edge||s.x>b.x+b.w-edge)continue;
        if(b.kind==='geyser'&&s.y>95&&s.y<228){if(s.vy>-120)playSound('swish');s.vy=-273;s.floor=false;continue}
        if(s.vy>=0&&old<=b.y+2&&s.y>=b.y){
          s.floor=true;s.y=b.y;s.vy=0;s.ride=b;
@@ -18073,11 +18073,8 @@ function paintSide(c,w){
  for(let j=0;j<s.blocks.length;j++){
    const b=s.blocks[j],u=R(b.x-off),v=R(b.y),n=b.w;
    if(u>w+100||u+n< -100)continue;
-   if(b.off){
-     const q=(t-b.out)*2.1;
-     if(q<1)for(let i=0;i<8;i++)Draw.spark(c,u+39+q*26*cos(i*2.35),v+10+q*24*sin(i*2.35),R(3-2*q),gold);
-     continue
-   }
+   if(b.kind==='firefly'){fireflyPlatform(c,u,v,b,t);continue}
+   if(b.off)continue;
    if(b.kind==='stump'){
      r(c,ink,u,v,n,29);r(c,'#924933',u+2,v+3,n-4,23);r(c,'#efac51',u,v,n,5);
      l(c,'#5b3327',u+8,v+9,u+9,v+24,2);continue
@@ -18090,9 +18087,6 @@ function paintSide(c,w){
    }
    if(b.kind==='rope'){
      const [a,z]=ropePos(b,t);rope78(c,u,v,a-off,z,b===s.rope);continue
-   }
-   if(b.kind==='firefly'){
-     firefly78(c,u+39,v,t+j,b.lit);continue
    }
    if(b.kind==='magnetic'){
      for(const a of [u+11,u+n-16]){
@@ -18270,19 +18264,28 @@ function deerView78(c,w,s,mount=-1){
  if(s.done)veil78(c,w,(s.age-.5)/.42)
 }
 
-function firefly78(c,x,y,t,on){
- const glow=on?'#fff9a4':'#c8fa57',a=R(5*sin(t*16));
- Mill.light(c,x,y+8,on?48:30,glow,on?.72:.46);
- for(let i of [-1,1]){
-   const u=x+i*15,v=y+6+a;
-   d(c,'#386181',u,v,11,5);d(c,'#adede4',u,v-1,10,4);
-   l(c,'#f1ffff',x+6*i,y+6,u+6*i,v-2);
-   l(c,ink,x+4*i,y+2,x+8*i,y-4);r(c,gold,x+8*i,y-5,2,2);
+const fireflyInset=10;
+function fireflyPlatform(c,x,y,b,t){
+ const age=b.off?(t-b.out)*2.1:0;
+ if(age>=1)return;
+ const width=b.w-2*fireflyInset,phase=t*2.7+b.x*.07;
+ const spread=age*(2-age),on=b.lit&&!b.off;
+ c.save();
+ // Keep the landing edge readable while smaller lights drift beneath it.
+ for(let i=0;i<33;i++){
+   const rim=i<13,edge=i===0||i===12;
+   const p=rim?i/12:(i*.618034)%1,a=i*2.39996+b.x;
+   const pulse=sin(phase+a),drift=sin(phase*.68+i*4.3);
+   const u=x+fireflyInset+R(width*p+(edge?0:drift*(rim?.55:2))+spread*(16*cos(a)+18*(p-.5)));
+   const v=y+R((rim?(edge?0:.9*pulse):5+(1-abs(2*p-1))*(i%11)+drift*2)-spread*(11+15*sin(a))+age*age*10);
+   const bright=edge||rim&&pulse>.57||pulse>.93;
+   c.globalAlpha=(1-age*age)*(rim?1:.73+.24*pulse);
+   d(c,on?'#fff69169':rim?'#f9ef7555':'#deff7339',u,v,bright?4:3);
+   if(bright||on&&rim)d(c,'#fff48477',u,v,2);
+   r(c,rim?'#fffed0':i%3?'#e7ffab':'#ffe77b',u,v,bright||rim?2:1,bright?2:1);
+   if((edge||pulse>.96)&&rim)Draw.spark(c,u,v,on?3:2,cream)
  }
- d(c,ink,x,y+10,13,11);d(c,glow,x,y+12,11,7);d(c,cream,x,y+12,7,5);
- d(c,'#223754',x,y+4,10,6);
- for(let i of [-1,1])d(c,cream,x+i*4,y+3,1,2);
- for(let j=0;j<4;j++)glint(c,x+22*cos(t+j*7),y+9+12*sin(t+j*8),t+j)
+ c.restore()
 }
 function advanceFilm78(s,dt){
  s.age+=dt;
